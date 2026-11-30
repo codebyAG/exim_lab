@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'package:exim_lab/common/widgets/auto_scroller.dart';
 import 'package:exim_lab/core/navigation/app_navigator.dart';
 import 'package:exim_lab/features/tools/presentation/screens/forex_rates_list_screen.dart';
 import 'package:flutter/material.dart';
@@ -16,7 +16,6 @@ class ExchangeRateTicker extends StatefulWidget {
 
 class _ExchangeRateTickerState extends State<ExchangeRateTicker> {
   late ScrollController _scrollController;
-  Timer? _timer;
 
   // 🌍 Top 10 Trade Partner Currencies
   static const List<String> _popularCurrencies = [
@@ -36,34 +35,12 @@ class _ExchangeRateTickerState extends State<ExchangeRateTicker> {
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-
-    // Start automatic scrolling after a small delay
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _startAutoScroll();
-    });
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  void _startAutoScroll() {
-    _timer = Timer.periodic(const Duration(milliseconds: 50), (timer) {
-      if (_scrollController.hasClients) {
-        double maxScroll = _scrollController.position.maxScrollExtent;
-        double currentScroll = _scrollController.position.pixels;
-
-        // Loop back to start smoothly
-        if (currentScroll >= maxScroll) {
-          _scrollController.jumpTo(0);
-        } else {
-          _scrollController.jumpTo(currentScroll + 1.2);
-        }
-      }
-    });
   }
 
   @override
@@ -129,72 +106,76 @@ class _ExchangeRateTickerState extends State<ExchangeRateTicker> {
     // Duplicate the list several times to create a seamless infinite feel
     final displayList = [...rates, ...rates, ...rates, ...rates];
 
-    return ListView.builder(
+    return AutoScroller(
       controller: _scrollController,
-      scrollDirection: Axis.horizontal,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: displayList.length,
-      padding: EdgeInsets.zero, // Removed external padding
-      itemBuilder: (context, index) {
-        final rate = displayList[index];
-        final color = rate.isUp ? Colors.greenAccent : Colors.redAccent;
-        final icon = rate.isUp ? Icons.arrow_drop_up : Icons.arrow_drop_down;
+      pixelsPerSecond: 24,
+      child: ListView.builder(
+        controller: _scrollController,
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: displayList.length,
+        padding: EdgeInsets.zero, // Removed external padding
+        itemBuilder: (context, index) {
+          final rate = displayList[index];
+          final color = rate.isUp ? Colors.greenAccent : Colors.redAccent;
+          final icon = rate.isUp ? Icons.arrow_drop_up : Icons.arrow_drop_down;
 
-        return Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: 3.5.w,
-          ), // Tightened horizontal spacing
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                rate.symbol,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.7),
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Plus Jakarta Sans',
+          return Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: 3.5.w,
+            ), // Tightened horizontal spacing
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  rate.symbol,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.7),
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Plus Jakarta Sans',
+                  ),
                 ),
-              ),
-              SizedBox(width: 2.w), // Reduced gap
-              Text(
-                rate.value.toStringAsFixed(2),
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18.sp,
-                  fontWeight: FontWeight.w900,
-                  fontFamily: 'Plus Jakarta Sans',
-                  letterSpacing: 0.5,
+                SizedBox(width: 2.w), // Reduced gap
+                Text(
+                  rate.value.toStringAsFixed(2),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18.sp,
+                    fontWeight: FontWeight.w900,
+                    fontFamily: 'Plus Jakarta Sans',
+                    letterSpacing: 0.5,
+                  ),
                 ),
-              ),
-              Icon(
-                icon,
-                color: color,
-                size: 24.sp, // Slightly smaller icon to save space
-              ),
-              Text(
-                "${rate.diffPercent.abs().toStringAsFixed(2)}%",
-                style: TextStyle(
+                Icon(
+                  icon,
                   color: color,
-                  fontSize: 11.sp,
-                  fontWeight: FontWeight.w900,
-                  fontFamily: 'Plus Jakarta Sans',
+                  size: 24.sp, // Slightly smaller icon to save space
                 ),
-              ),
-              SizedBox(width: 3.5.w), // Reduced gap before separator
-              Text(
-                "|",
-                style: TextStyle(
-                  color: Colors.white10,
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w100,
+                Text(
+                  "${rate.diffPercent.abs().toStringAsFixed(2)}%",
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 11.sp,
+                    fontWeight: FontWeight.w900,
+                    fontFamily: 'Plus Jakarta Sans',
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+                SizedBox(width: 3.5.w), // Reduced gap before separator
+                Text(
+                  "|",
+                  style: TextStyle(
+                    color: Colors.white10,
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w100,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

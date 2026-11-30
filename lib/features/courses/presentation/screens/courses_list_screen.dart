@@ -201,7 +201,7 @@ class _CoursesListScreenState extends State<CoursesListScreen>
         final course = state.myCourses[index];
         return FadeInUp(
           // 🔹 GRID ANIMATION
-          delay: Duration(milliseconds: index * 100), // Staggered effect
+          delay: Duration(milliseconds: (index < 6 ? index : 5) * 50), // Staggered effect
           child: _MyCourseCard(course: course, colorIndex: index),
         );
       },

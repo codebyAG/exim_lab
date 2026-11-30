@@ -92,21 +92,12 @@ void main() async {
     onActionReceivedMethod: NotificationRouter.onActionReceived,
   );
 
-  // 📨 Firebase Messaging Setup
-  FirebaseMessagingService firebaseMessagingService =
-      FirebaseMessagingService();
-  await firebaseMessagingService.setupFirebase();
-  await firebaseMessagingService.setupTokenSync(); // Listen for refresh
-
+  // 📨 Firebase Messaging Setup. Not awaited: the permission dialog and the
+  // network calls must not hold back the first screen.
   FirebaseMessaging.onBackgroundMessage(
     FirebaseMessagingService.firebaseBackgroundMessage,
   );
-
-  await firebaseMessagingService.getFirebaseToken();
-  // if (fcmToken != null) { ... }  <-- Removed sync logic, now just saves locally
-
-  await firebaseMessagingService.subsScribetoAlltopic();
-  await firebaseMessagingService.setupInteractedMessage();
+  unawaited(_setupMessaging());
 
   // 🔒 LOCK ORIENTATION (PORTRAIT ONLY)
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -169,6 +160,20 @@ void main() async {
       child: const EximLabApp(),
     ),
   );
+}
+
+Future<void> _setupMessaging() async {
+  try {
+    final messaging = FirebaseMessagingService();
+    // Tap routing first: it doesn't depend on the permission answer.
+    await messaging.setupInteractedMessage();
+    await messaging.setupFirebase();
+    await messaging.setupTokenSync(); // Listen for refresh
+    await messaging.getFirebaseToken();
+    await messaging.subsScribetoAlltopic();
+  } catch (e) {
+    log("⚠️ Messaging setup failed: $e");
+  }
 }
 
 class EximLabApp extends StatelessWidget {

@@ -66,7 +66,7 @@ class _LessonsScreenState extends State<LessonsScreen> {
           final chapter = groupedLessons[index];
           return FadeInUp(
             duration: const Duration(milliseconds: 600),
-            delay: Duration(milliseconds: index * 100),
+            delay: Duration(milliseconds: (index < 6 ? index : 5) * 50),
             child: _ChapterCard(chapter: chapter),
           );
         },
@@ -160,7 +160,7 @@ class _ChapterCard extends StatelessWidget {
               final index = entry.key;
               final lesson = entry.value;
               return FadeInRight(
-                delay: Duration(milliseconds: 200 + (index * 50)),
+                delay: Duration(milliseconds: (index < 6 ? index : 5) * 50),
                 child: _LessonTile(lesson: lesson),
               );
             }).toList(),

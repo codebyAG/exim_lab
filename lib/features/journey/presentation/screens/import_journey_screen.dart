@@ -71,7 +71,7 @@ class _ImportJourneyScreenState extends State<ImportJourneyScreen> {
                       final step = entry.value;
                       return FadeInUp(
                         duration: const Duration(milliseconds: 500),
-                        delay: Duration(milliseconds: 100 * index),
+                        delay: Duration(milliseconds: (index < 6 ? index : 5) * 50),
                         child: JourneyStepCard(
                           step: step,
                           isLast: index == steps.length - 1,

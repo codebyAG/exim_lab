@@ -440,5 +440,8 @@
   "xc_next_factory": "Next: Factory to ICD",
   "xc_next_icd": "Next: ICD to Port",
   "xc_next_port": "Next: Port & Freight",
-  "xc_calculate_final": "Calculate Final Price"
+  "xc_calculate_final": "Calculate Final Price",
+  "explore_title": "Explore",
+  "see_more": "See More",
+  "see_less": "See Less"
 }

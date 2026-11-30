@@ -1,4 +1,5 @@
 import 'package:exim_lab/common/widgets/premium_widgets.dart';
+import 'package:exim_lab/common/widgets/word_safe_text.dart';
 import 'package:flutter/material.dart';
 import 'package:sizer/sizer.dart';
 
@@ -100,14 +101,13 @@ class ToolCard extends StatelessWidget {
                   ],
                 ),
                 const Spacer(),
-                Text(
+                WordSafeText(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
-                    fontSize: 15.5.sp,
+                    fontSize: 14.sp,
+                    height: 1.15,
                     fontFamily: 'Plus Jakarta Sans',
                     letterSpacing: -0.3,
                   ),

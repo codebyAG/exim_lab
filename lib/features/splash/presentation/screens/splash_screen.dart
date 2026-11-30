@@ -93,7 +93,7 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> initializeAndNavigate() async {
     // ⏳ MINIMUM SPLASH DELAY (Visual Experience)
     // Run the delay in parallel with initialization
-    final minDelayFuture = Future.delayed(const Duration(seconds: 2));
+    final minDelayFuture = Future.delayed(const Duration(milliseconds: 800));
 
     if (!mounted) return;
 

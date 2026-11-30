@@ -1,3 +1,4 @@
+import 'package:exim_lab/common/widgets/word_safe_text.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:exim_lab/features/quiz/presentation/screens/quiz_question_screen.dart';
 import 'package:exim_lab/features/quiz/presentation/states/quiz_provider.dart';
@@ -197,7 +198,7 @@ class _QuizTopicsScreenState extends State<QuizTopicsScreen> {
 
                     return FadeInUp(
                       duration: const Duration(milliseconds: 600),
-                      delay: Duration(milliseconds: index * 100),
+                      delay: Duration(milliseconds: (index < 6 ? index : 5) * 50),
                       child: GestureDetector(
                         onTap: () {
                           Navigator.push(
@@ -268,16 +269,15 @@ class _QuizTopicsScreenState extends State<QuizTopicsScreen> {
                                     ),
                                     const Spacer(),
                                     // Title
-                                    Text(
+                                    WordSafeText(
                                       topic.title,
-                                      style: theme.textTheme.titleLarge
-                                          ?.copyWith(
+                                      style: theme.textTheme.titleLarge!
+                                          .copyWith(
                                             color: Colors.white,
                                             fontWeight: FontWeight.bold,
                                             height: 1.1,
                                           ),
                                       maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
                                     ),
                                     SizedBox(height: 0.5.h),
                                     // Questions Count

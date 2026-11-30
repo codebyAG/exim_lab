@@ -107,6 +107,9 @@ class CtaCarouselState extends State<CtaCarousel> {
                         color: const Color(0xFF030E30),
                         child: CachedNetworkImage(
                           imageUrl: banner.imageUrl,
+                          memCacheWidth:
+                              (100.w * MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
                           fit: BoxFit.contain,
                           width: double.infinity,
                           height: double.infinity,

@@ -400,7 +400,7 @@ class _QuizQuestionScreenState extends State<QuizQuestionScreen> {
 
                               return FadeInUp(
                                 duration: const Duration(milliseconds: 500),
-                                delay: Duration(milliseconds: index * 100),
+                                delay: Duration(milliseconds: (index < 6 ? index : 5) * 50),
                                 child: Padding(
                                   padding: EdgeInsets.only(bottom: 2.h),
                                   child: InkWell(

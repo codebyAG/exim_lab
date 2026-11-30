@@ -20,7 +20,7 @@ class FounderCard extends StatelessWidget {
       return Padding(
         padding: EdgeInsets.symmetric(horizontal: 5.w, vertical: 1.2.h),
         child: Container(
-          height: 22.h,
+          height: 13.h,
           width: double.infinity,
           decoration: BoxDecoration(
             color: const Color(0xFF0A2066),
@@ -36,7 +36,7 @@ class FounderCard extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 5.w, vertical: 1.2.h),
       child: FadeInUp(
-        duration: const Duration(milliseconds: 1000),
+        duration: const Duration(milliseconds: 300),
         child: Container(
           width: double.infinity,
           decoration: BoxDecoration(
@@ -94,41 +94,21 @@ class FounderCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 🎖 TOP BADGE BAR
-                    Container(
-                      color: Colors.black.withValues(alpha: 0.35),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 4.w,
-                        vertical: 1.h,
-                      ),
-                      child: Row(
-                        children: [
-                          _buildPillBadge("✓  VERIFIED", null, isVerified: true),
-                          SizedBox(width: 2.w),
-                          _buildPillBadge(
-                            "⭐  48+ YRS EXPERIENCE",
-                            null,
-                            isGold: true,
-                          ),
-                        ],
-                      ),
-                    ),
-
                     Padding(
                       padding: EdgeInsets.all(4.w),
                       child: Row(
                         children: [
                           // 👱‍♂️ AVATAR WITH GOLD RING & GLOW
                           SizedBox(
-                            width: 24.w,
-                            height: 24.w,
+                            width: 19.w,
+                            height: 19.w,
                             child: Stack(
                               alignment: Alignment.center,
                               children: [
                                 // INNER GLOW
                                 Container(
-                                  width: 20.w,
-                                  height: 20.w,
+                                  width: 16.w,
+                                  height: 16.w,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     boxShadow: [
@@ -143,8 +123,8 @@ class FounderCard extends StatelessWidget {
                                 ),
                                 // BORDER RING
                                 Container(
-                                  width: 22.w,
-                                  height: 22.w,
+                                  width: 18.w,
+                                  height: 18.w,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     border: Border.all(
@@ -155,8 +135,8 @@ class FounderCard extends StatelessWidget {
                                 ),
                                 // AVATAR
                                 Container(
-                                  width: 18.w,
-                                  height: 18.w,
+                                  width: 14.5.w,
+                                  height: 14.5.w,
                                   decoration: const BoxDecoration(
                                     shape: BoxShape.circle,
                                     gradient: LinearGradient(
@@ -200,7 +180,7 @@ class FounderCard extends StatelessWidget {
                                   founder.name,
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 18.sp,
+                                    fontSize: 15.sp,
                                     fontWeight: FontWeight.w800,
                                     height: 1.2,
                                     fontFamily: 'Plus Jakarta Sans',
@@ -211,11 +191,11 @@ class FounderCard extends StatelessWidget {
                                   founder.designation,
                                   style: TextStyle(
                                     color: const Color(0xFFF5A800),
-                                    fontSize: 12.sp,
+                                    fontSize: 11.sp,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                SizedBox(height: 1.5.h),
+                                SizedBox(height: 0.8.h),
                                 IntrinsicHeight(
                                   child: Row(
                                     children: [
@@ -231,13 +211,15 @@ class FounderCard extends StatelessWidget {
                                       Expanded(
                                         child: Text(
                                           "\"${founder.message}\"",
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             color: Colors.white.withValues(
                                               alpha: 0.7,
                                             ),
-                                            fontSize: 12.sp,
+                                            fontSize: 10.5.sp,
                                             fontStyle: FontStyle.italic,
-                                            height: 1.6,
+                                            height: 1.35,
                                           ),
                                         ),
                                       ),
@@ -265,7 +247,7 @@ class FounderCard extends StatelessWidget {
                         child: Container(
                           padding: EdgeInsets.symmetric(
                             horizontal: 5.w,
-                            vertical: 1.8.h,
+                            vertical: 0.9.h,
                           ),
                           decoration: const BoxDecoration(
                             gradient: LinearGradient(
@@ -306,44 +288,6 @@ class FounderCard extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPillBadge(
-    String text,
-    Color? color, {
-    bool isVerified = false,
-    bool isGold = false,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color:
-            isVerified
-                ? Colors.white.withValues(alpha: 0.12)
-                : isGold
-                ? const Color(0xFFF5A800).withValues(alpha: 0.2)
-                : Colors.white.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color:
-              isVerified
-                  ? Colors.white.withValues(alpha: 0.2)
-                  : isGold
-                  ? const Color(0xFFF5A800).withValues(alpha: 0.4)
-                  : Colors.white.withValues(alpha: 0.2),
-          width: 1,
-        ),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: isGold ? const Color(0xFFFFD000) : Colors.white,
-          fontSize: 11.5.sp,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.06,
         ),
       ),
     );

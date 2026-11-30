@@ -1,8 +1,13 @@
 import 'dart:developer' as developer;
+import 'package:exim_lab/features/dashboard/presentation/widgets/explore_section.dart';
+import 'package:exim_lab/features/tools/presentation/screens/gst_calculator.dart';
+import 'package:exim_lab/features/tools/presentation/screens/forex_converter_screen.dart';
+import 'package:exim_lab/features/tools/presentation/screens/gov_benefits_screen.dart';
+import 'package:exim_lab/features/tools/presentation/screens/product_cert_screen.dart';
+import 'package:exim_lab/features/tools/presentation/screens/incoterms_screen.dart';
 import 'package:exim_lab/common/widgets/promo_banner_dialog.dart';
 import 'package:exim_lab/features/dashboard/presentation/painters/dashboard_icons_painter.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/premium_short_video_card.dart';
-import 'package:exim_lab/features/dashboard/presentation/widgets/skill_card.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/certificate_mini_card.dart';
 import 'package:exim_lab/features/dashboard/presentation/providers/exchange_rate_provider.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/exchange_rate_ticker.dart';
@@ -35,7 +40,6 @@ import 'package:exim_lab/features/tools/presentation/screens/cbm_calculator.dart
 import 'package:exim_lab/features/dashboard/data/models/dashboard_response.dart';
 import 'package:exim_lab/features/quiz/presentation/screens/quiz_topics_screen.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/inline_banner.dart';
-import 'package:exim_lab/features/dashboard/presentation/widgets/tool_section.dart';
 import 'package:exim_lab/features/news/presentation/screens/news_list_screen.dart';
 import 'package:exim_lab/features/chat/presentation/screens/community_chat_screen.dart';
 import 'package:exim_lab/features/shorts/presentation/screens/shorts_feed_screen.dart';
@@ -43,7 +47,6 @@ import 'package:exim_lab/localization/app_localization.dart';
 import 'package:exim_lab/features/profile/presentation/screens/profile_screen.dart';
 import 'package:exim_lab/features/module_manager/presentation/widgets/module_visibility.dart';
 import 'package:exim_lab/features/module_manager/presentation/providers/module_provider.dart';
-import 'package:exim_lab/features/tools/presentation/screens/all_tools_screen.dart';
 import 'package:exim_lab/features/journey/presentation/screens/import_journey_screen.dart';
 import 'package:exim_lab/features/journey/presentation/screens/export_journey_screen.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +61,6 @@ import 'package:exim_lab/features/profile_questions/presentation/widgets/profile
 import 'package:exim_lab/features/profile_questions/presentation/providers/profile_questions_provider.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/interest_dialog.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/founder_card.dart';
-import 'package:exim_lab/features/dashboard/presentation/widgets/premium_feature_card.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/premium_action_card.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/free_pdf_promo_card.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/dashboard_modern_header.dart';
@@ -124,7 +126,6 @@ class _DashboardBodyState extends State<_DashboardBody> {
   final GlobalKey _galleryCardKey = GlobalKey();
 
   final GlobalKey _continueKey = GlobalKey();
-  final GlobalKey _toolsKey = GlobalKey();
   final GlobalKey _freeVideosKey = GlobalKey();
   final GlobalKey _pdfPromoKey = GlobalKey();
 
@@ -295,11 +296,6 @@ class _DashboardBodyState extends State<_DashboardBody> {
       if (moduleProvider.isEnabled('continueLearning') &&
           dashboardProvider.continueCourses.isNotEmpty) {
         showcaseList.add(_continueKey);
-      }
-
-      // 6. Practical Tools
-      if (moduleProvider.isEnabled('tools')) {
-        showcaseList.add(_toolsKey);
       }
 
       // 7. Free PDF Guide
@@ -590,7 +586,11 @@ class _DashboardBodyState extends State<_DashboardBody> {
               context.read<DashboardProvider>().fetchDashboardData(),
           child: ListView(
             controller: _scrollController,
-            cacheExtent: 3000,
+            // Far ahead only for the first-run tour, which needs its targets
+            // built; otherwise it makes the home screen stutter.
+            cacheExtent: context.read<DashboardProvider>().isTourSeen
+                ? 600
+                : 3000,
             padding: EdgeInsets.zero,
             children: [
               // 💹 LIVE FOREX MARQUEE TICKER (In SafeArea to avoid status bar overlap)
@@ -602,6 +602,9 @@ class _DashboardBodyState extends State<_DashboardBody> {
                 description: 'tut_header_desc',
                 child: const DashboardModernHeader(),
               ),
+
+              // ❓ PROFILE QUESTIONS BANNER (server-driven), next to the greeting
+              const ProfileQuestionsBanner(),
 
               // 🎬 HERO VIDEO (manifest-driven, hidden when none)
               const HeroMediaSection(),
@@ -640,9 +643,6 @@ class _DashboardBodyState extends State<_DashboardBody> {
               // 1.5 ABOUT US SECTION
               const FounderCard(),
 
-              // ❓ PROFILE QUESTIONS BANNER (server-driven, replaces "Your Progress")
-              const ProfileQuestionsBanner(),
-
               // 🛠️ PREMIUM SEPARATOR
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: 5.w, vertical: 2.h),
@@ -659,114 +659,144 @@ class _DashboardBodyState extends State<_DashboardBody> {
                 ),
               ),
 
-              // 2. FEATURE TITLE
-              RichText(
-                text: TextSpan(
-                  style: TextStyle(
-                    fontFamily: 'Plus Jakarta Sans',
-                    fontSize: 18.sp,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                  ),
-                  children: [
-                    const TextSpan(text: "🚀 Explore "),
-                    TextSpan(
-                      text: "Gallery",
-                      style: TextStyle(color: const Color(0xFFFFD000)),
-                    ),
-                  ],
-                ),
-              ),
-              // 3. PREMIUM FEATURE CARDS SCROLL (Square Type)
-              SizedBox(height: 0.8.h),
+              // 🧭 EXPLORE: every tool and shortcut in one place
               Consumer<AuthProvider>(
                 builder: (context, auth, _) {
                   final isPremium = auth.user?.isPremium ?? false;
 
-                  return SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 5.w,
-                      vertical: 1.h,
+                  ExploreItem tool(
+                    String key,
+                    IconData icon,
+                    Color color,
+                    Widget screen,
+                  ) => ExploreItem(
+                    title: t.translate(key),
+                    icon: icon,
+                    color: color,
+                    isLocked: !isPremium,
+                    onTap: () => _handlePremiumGatedTap(
+                      context: context,
+                      sectionName: 'Explore: $key',
+                      action: () => AppNavigator.push(context, screen),
                     ),
-                    child: Row(
-                      children: [
-                        // 📸 GALLERY
-                        _buildShowcase(
-                          key: _galleryCardKey,
-                          title: 'tut_gallery_title',
-                          description: 'tut_gallery_desc',
-                          child: PremiumFeatureCard(
-                            title: t.translate('gallery'),
-                            icon: Icons.photo_library_rounded,
-                            painter: GalleryIconPainter(),
-                            buttonLabel: "Success Stories",
-                            themeColor: const Color(0xFF0D47A1),
-                            onTap: () => AppNavigator.push(
-                              context,
-                              const GalleryScreen(),
-                            ),
-                          ),
-                        ),
-                        // 💬 COMMUNITY
-                        PremiumFeatureCard(
-                          title: t.translate('exclusive_community'),
-                          icon: Icons.forum_rounded,
-                          isLocked: !isPremium,
-                          buttonLabel: t.translate('join_community_subtitle'),
-                          themeColor: const Color(
-                            0xFF00C853,
-                          ), // Green for Community
-                          onTap: () => _handlePremiumGatedTap(
-                            context: context,
-                            sectionName: 'Community Hub',
-                            action: () => AppNavigator.push(
-                              context,
-                              const CommunityChatScreen(),
-                            ),
-                          ),
-                        ),
-                        // 📊 MARKET UPDATES
-                        PremiumFeatureCard(
-                          title: t.translate('market_updates'),
-                          icon: Icons.trending_up_rounded,
-                          painter: MarketUpdatesIconPainter(),
-                          buttonLabel: "Live Trends >",
-                          themeColor: const Color(0xFFD32F2F),
-                          onTap: () => AppNavigator.push(
+                  );
+
+                  ExploreItem page(
+                    String key,
+                    IconData icon,
+                    Color color,
+                    Widget screen,
+                  ) => ExploreItem(
+                    title: t.translate(key),
+                    icon: icon,
+                    color: color,
+                    onTap: () => AppNavigator.push(context, screen),
+                  );
+
+                  return _buildShowcase(
+                    key: _galleryCardKey,
+                    title: 'tut_gallery_title',
+                    description: 'tut_gallery_desc',
+                    child: ExploreSection(
+                      items: [
+                      tool(
+                        'tool_export_calc',
+                        Icons.request_quote_rounded,
+                        const Color(0xFF1E5FFF),
+                        const ExportPriceCalculatorScreen(),
+                      ),
+                      tool(
+                        'tool_import_calc',
+                        Icons.calculate_rounded,
+                        const Color(0xFFD32F2F),
+                        const ImportCalculatorScreen(),
+                      ),
+                      tool(
+                        'tool_hsn_finder',
+                        Icons.manage_search_rounded,
+                        const Color(0xFF00A152),
+                        const HsnFinderScreen(),
+                      ),
+                      tool(
+                        'tool_cbm_calc',
+                        Icons.view_in_ar_rounded,
+                        const Color(0xFFF57C00),
+                        const CbmCalculatorScreen(),
+                      ),
+                      page(
+                        'gallery',
+                        Icons.photo_library_rounded,
+                        const Color(0xFF1565C0),
+                        const GalleryScreen(),
+                      ),
+                      ExploreItem(
+                        title: t.translate('exclusive_community'),
+                        icon: Icons.forum_rounded,
+                        color: const Color(0xFF00897B),
+                        isLocked: !isPremium,
+                        onTap: () => _handlePremiumGatedTap(
+                          context: context,
+                          sectionName: 'Community Hub',
+                          action: () => AppNavigator.push(
                             context,
-                            const NewsListScreen(),
+                            const CommunityChatScreen(),
                           ),
                         ),
-                        // 🚢 IMPORT JOURNEY
-                        PremiumFeatureCard(
-                          title: t.translate('start_import_journey'),
-                          icon: Icons.directions_boat_rounded,
-                          painter: ImportJourneyIconPainter(),
-                          buttonLabel: "Continue >",
-                          themeColor: const Color(0xFF001A3D),
-                          onTap: () => AppNavigator.push(
-                            context,
-                            const ImportJourneyScreen(),
-                          ),
-                        ),
-                        // ✈️ EXPORT JOURNEY
-                        PremiumFeatureCard(
-                          title: t.translate('start_export_journey'),
-                          icon: Icons.airplanemode_active_rounded,
-                          painter: ExportJourneyIconPainter(),
-                          buttonLabel: "Start Learning >",
-                          themeColor: const Color(0xFFC06014),
-                          onTap: () => AppNavigator.push(
-                            context,
-                            const ExportJourneyScreen(),
-                          ),
-                        ),
+                      ),
+                      tool(
+                        'tool_gst_calc',
+                        Icons.percent_rounded,
+                        const Color(0xFFEF6C00),
+                        const GstCalculatorScreen(),
+                      ),
+                      tool(
+                        'tool_forex',
+                        Icons.currency_exchange_rounded,
+                        const Color(0xFF2E7D32),
+                        const ForexConverterScreen(),
+                      ),
+                      tool(
+                        'tool_gov_benefits',
+                        Icons.account_balance_rounded,
+                        const Color(0xFF7B1FA2),
+                        const GovBenefitsScreen(),
+                      ),
+                      tool(
+                        'tool_prod_cert',
+                        Icons.verified_rounded,
+                        const Color(0xFF3949AB),
+                        const ProductCertScreen(),
+                      ),
+                      tool(
+                        'tool_incoterms_2026',
+                        Icons.handshake_rounded,
+                        const Color(0xFF546E7A),
+                        const IncotermsScreen(),
+                      ),
+                      page(
+                        'market_updates',
+                        Icons.trending_up_rounded,
+                        const Color(0xFFC62828),
+                        const NewsListScreen(),
+                      ),
+                      page(
+                        'start_import_journey',
+                        Icons.directions_boat_rounded,
+                        const Color(0xFF283593),
+                        const ImportJourneyScreen(),
+                      ),
+                      page(
+                        'start_export_journey',
+                        Icons.flight_takeoff_rounded,
+                        const Color(0xFFC06014),
+                        const ExportJourneyScreen(),
+                      ),
                       ],
                     ),
                   );
                 },
               ),
+              SizedBox(height: 1.h),
 
               // 🌟 SUCCESS STORIES MARQUEE
               const GalleryMarquee(),
@@ -775,318 +805,6 @@ class _DashboardBodyState extends State<_DashboardBody> {
               const TestimonialVideosSection(),
 
               SizedBox(height: 2.h),
-
-              // 🛠️ 4. BUSINESS TOOLS (REPLACED SKILLS)
-              /*
-            // 🛠️ 4. SKILLS YOU'LL LEARN (Header + 2x2 Grid)
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 5.w),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  RichText(
-                    text: TextSpan(
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 20.sp, // Ultra Increased
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
-                      children: [
-                        const TextSpan(text: "Skills You'll "),
-                        TextSpan(
-                          text: "Learn",
-                          style: TextStyle(color: const Color(0xFFFFD000)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      developer.log(
-                        '📂 Navigation -> Skills: See All',
-                        name: 'NAVIGATION',
-                      );
-                      AppNavigator.push(context, const CoursesListScreen());
-                    },
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 4.w,
-                        vertical: 0.6.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1E5FFF).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: const Color(0xFF1E5FFF).withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Text(
-                        "See All →",
-                        style: TextStyle(
-                          color: const Color(0xFF1E5FFF),
-                          fontSize: 12.5.sp, // Increased
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(height: 2.h),
-            // 🔥 SKILLS GRID
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 5.w),
-              child: GridView.count(
-                padding: EdgeInsets.zero,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                mainAxisSpacing: 3.w,
-                crossAxisSpacing: 3.w,
-                childAspectRatio: 1.15,
-                children: [
-                  SkillCard(
-                    title: "Export Price Calculator",
-                    subtitle: "Profit · Pricing",
-                    badge: "TOOL",
-                    gradientColors: const [
-                      Color(0xFF0A2066),
-                      Color(0xFF153580),
-                    ],
-                    painter: ExportPriceIconPainter(),
-                    onTap: () {
-                      developer.log(
-                        '📂 Navigation -> Tool: Export Price Calculator',
-                        name: 'NAVIGATION',
-                      );
-                      AppNavigator.push(
-                        context,
-                        const ExportPriceCalculatorScreen(),
-                      );
-                    },
-                  ),
-                  SkillCard(
-                    title: "Import Calculator",
-                    subtitle: "Cost · Duty",
-                    badge: "TOOL",
-                    gradientColors: const [
-                      Color(0xFF5A0006),
-                      Color(0xFF8B000C),
-                    ],
-                    painter: ImportCalcIconPainter(),
-                    onTap: () {
-                      developer.log(
-                        '📂 Navigation -> Tool: Import Calculator',
-                        name: 'NAVIGATION',
-                      );
-                      AppNavigator.push(
-                        context,
-                        const ImportCalculatorScreen(),
-                      );
-                    },
-                  ),
-                  SkillCard(
-                    title: "Logistics & Shipping",
-                    subtitle: "Routes · Freight",
-                    badge: "MODULE",
-                    gradientColors: const [
-                      Color(0xFF003A70),
-                      Color(0xFF005AAA),
-                    ],
-                    painter: LogisticsIconPainter(),
-                    onTap: () {
-                      developer.log(
-                        '📂 Navigation -> Module: Logistics',
-                        name: 'NAVIGATION',
-                      );
-                      AppNavigator.push(context, const CoursesListScreen());
-                    },
-                  ),
-                  SkillCard(
-                    title: "Buyer Acquisition",
-                    subtitle: "Leads · Markets",
-                    badge: "MODULE",
-                    gradientColors: const [
-                      Color(0xFF4A2800),
-                      Color(0xFF7A4400),
-                    ],
-                    painter: BuyerIconPainter(),
-                    onTap: () {
-                      developer.log(
-                        '📂 Navigation -> Module: Buyer Acquisition',
-                        name: 'NAVIGATION',
-                      );
-                      AppNavigator.push(context, const CoursesListScreen());
-                    },
-                  ),
-                ],
-              ),
-            ),
-            */
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 5.w),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    RichText(
-                      text: TextSpan(
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
-                          fontSize: 20.sp,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                        children: [
-                          const TextSpan(text: "Business "),
-                          TextSpan(
-                            text: "Tools",
-                            style: TextStyle(color: const Color(0xFFFFD000)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        developer.log(
-                          '📂 Navigation -> Tools: See All',
-                          name: 'NAVIGATION',
-                        );
-                        AppNavigator.push(context, const AllToolsScreen());
-                      },
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 4.w,
-                          vertical: 0.6.h,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(
-                            0xFF1E5FFF,
-                          ).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: const Color(
-                              0xFF1E5FFF,
-                            ).withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Text(
-                          "See All →",
-                          style: TextStyle(
-                            color: const Color(0xFF1E5FFF),
-                            fontSize: 12.5.sp,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: 2.h),
-
-              // 🔥 TOOLS HORIZONTAL SCROLL
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(horizontal: 5.w),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 48.w,
-                      height: 18.h,
-                      child: SkillCard(
-                        title: "Export Price Calculator",
-                        subtitle: "Profit · Pricing",
-                        badge: "TOOL",
-                        gradientColors: const [
-                          Color(0xFF0A2066),
-                          Color(0xFF153580),
-                        ],
-                        painter: ExportPriceIconPainter(),
-                        onTap: () => _handlePremiumGatedTap(
-                          context: context,
-                          sectionName: 'Tool: Export Price Calculator',
-                          action: () => AppNavigator.push(
-                            context,
-                            const ExportPriceCalculatorScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: 3.w),
-                    SizedBox(
-                      width: 48.w,
-                      height: 18.h,
-                      child: SkillCard(
-                        title: "Import Calculator",
-                        subtitle: "Cost · Duty",
-                        badge: "TOOL",
-                        gradientColors: const [
-                          Color(0xFF5A0006),
-                          Color(0xFF8B000C),
-                        ],
-                        painter: ImportCalcIconPainter(),
-                        onTap: () => _handlePremiumGatedTap(
-                          context: context,
-                          sectionName: 'Tool: Import Calculator',
-                          action: () => AppNavigator.push(
-                            context,
-                            const ImportCalculatorScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: 3.w),
-                    SizedBox(
-                      width: 48.w,
-                      height: 18.h,
-                      child: SkillCard(
-                        title: "HSN Finder",
-                        subtitle: "Codes · Classification",
-                        badge: "TOOL",
-                        gradientColors: const [
-                          Color(0xFF003A70),
-                          Color(0xFF005AAA),
-                        ],
-                        painter: HsnFinderPainter(),
-                        onTap: () => _handlePremiumGatedTap(
-                          context: context,
-                          sectionName: 'Tool: HSN Finder',
-                          action: () => AppNavigator.push(
-                            context,
-                            const HsnFinderScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: 3.w),
-                    SizedBox(
-                      width: 48.w,
-                      height: 18.h,
-                      child: SkillCard(
-                        title: "CBM Calculator",
-                        subtitle: "Volume · Weight",
-                        badge: "TOOL",
-                        gradientColors: const [
-                          Color(0xFF4A2800),
-                          Color(0xFF7A4400),
-                        ],
-                        painter: CbmCalculatorPainter(),
-                        onTap: () => _handlePremiumGatedTap(
-                          context: context,
-                          sectionName: 'Tool: CBM Calculator',
-                          action: () => AppNavigator.push(
-                            context,
-                            const CbmCalculatorScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: 1.h),
 
               // 🎮 7. QUIZ SECTION (Premium Banner)
               if (moduleProvider.isEnabled('quizzes'))
@@ -1588,77 +1306,6 @@ class _DashboardBodyState extends State<_DashboardBody> {
                         ),
                       if (dashboard.continueCourses.isNotEmpty)
                         SizedBox(height: 0.8.h),
-
-                      // 6. TOOLS (MOVED UP)
-                      ModuleVisibility(
-                        module: 'tools',
-                        child: _buildShowcase(
-                          key: _toolsKey,
-                          title: 'tut_tools_title',
-                          description: 'tut_tools_desc',
-                          child: Column(
-                            children: [
-                              Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 5.w),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    RichText(
-                                      text: TextSpan(
-                                        style: TextStyle(
-                                          fontFamily: 'Plus Jakarta Sans',
-                                          fontSize: 18.sp,
-                                          fontWeight: FontWeight.w900,
-                                          color: Colors.white,
-                                        ),
-                                        children: [
-                                          const TextSpan(
-                                            text: "🛠️ Practical ",
-                                          ),
-                                          TextSpan(
-                                            text: "Tools",
-                                            style: TextStyle(
-                                              color: const Color(0xFFFFD000),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    TextButton(
-                                      onPressed: () {
-                                        developer.log(
-                                          '📂 Navigation -> Tools: See All',
-                                          name: 'NAVIGATION',
-                                        );
-                                        AppNavigator.push(
-                                          context,
-                                          const CoursesListScreen(),
-                                        );
-                                      },
-                                      child: Text(
-                                        'See All',
-                                        style: TextStyle(
-                                          color: const Color(0xFF1E5FFF),
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 12.sp,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(height: 1.h),
-                              Consumer<AuthProvider>(
-                                builder: (context, auth, _) => ToolsSection(
-                                  isPremium: auth.user?.isPremium ?? false,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 0.8.h),
 
                       // 6. FREE GUIDE BANNER
                       _buildShowcase(

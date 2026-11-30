@@ -229,7 +229,15 @@ class CachedMediaImage extends StatelessWidget {
   final MediaItem item;
   final BoxFit fit;
 
-  const CachedMediaImage({super.key, required this.item, this.fit = BoxFit.cover});
+  /// Decode no wider than this (physical pixels); null keeps full size.
+  final int? cacheWidth;
+
+  const CachedMediaImage({
+    super.key,
+    required this.item,
+    this.fit = BoxFit.cover,
+    this.cacheWidth,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -240,6 +248,7 @@ class CachedMediaImage extends StatelessWidget {
       return Image.file(
         local,
         fit: fit,
+        cacheWidth: cacheWidth,
         errorBuilder: (_, _, _) => _network(),
       );
     }
@@ -249,6 +258,7 @@ class CachedMediaImage extends StatelessWidget {
   Widget _network() => Image.network(
     item.url,
     fit: fit,
+    cacheWidth: cacheWidth,
     errorBuilder: (_, _, _) =>
         const ColoredBox(color: Colors.black12, child: Icon(Icons.image_not_supported)),
   );

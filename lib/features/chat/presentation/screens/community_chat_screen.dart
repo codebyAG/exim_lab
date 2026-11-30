@@ -117,7 +117,7 @@ class _CommunityChatScreenState extends State<CommunityChatScreen> {
         final room = rooms[index];
         return FadeInUp(
           duration: const Duration(milliseconds: 500),
-          delay: Duration(milliseconds: 100 * index),
+          delay: Duration(milliseconds: (index < 6 ? index : 5) * 50),
           child: _buildRoomCard(room, chatProvider),
         );
       },

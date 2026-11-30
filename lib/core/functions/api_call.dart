@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:exim_lab/core/services/shared_pref_service.dart';
 import 'package:exim_lab/core/services/analytics_service.dart';
 import 'dart:developer';
+import 'package:flutter/foundation.dart';
 
 Future<T> callApi<T>(
   String url, {
@@ -26,13 +27,10 @@ Future<T> callApi<T>(
     finalHeaders['Authorization'] = 'Bearer $authToken';
   }
 
-  // 📝 LOG REQUEST
-  log("------------------------------------------------------------------");
-  log("🚀 API REQUEST: [${methodType.methodType}] $url");
-  log("📂 HEADERS: $finalHeaders");
-  if (queryParameters != null) log("🔍 QUERY PARAMS: $queryParameters");
-  if (requestData != null) log("📦 BODY: $requestData");
-  log("------------------------------------------------------------------");
+  // 📝 LOG REQUEST (debug builds only; the token is never printed)
+  _debugLog(() => "🚀 API REQUEST: [${methodType.methodType}] $url");
+  if (queryParameters != null) _debugLog(() => "🔍 QUERY: $queryParameters");
+  if (requestData != null) _debugLog(() => "📦 BODY: $requestData");
 
   final options = Options(
     headers: finalHeaders,
@@ -62,9 +60,8 @@ Future<T> callApi<T>(
       onReceiveProgress: progressCallback,
     );
 
-    log("✅ RESPONSE [${response.statusCode}] $url");
-    log("📄 DATA: ${response.data}");
-    log("------------------------------------------------------------------");
+    _debugLog(() => "✅ RESPONSE [${response.statusCode}] $url");
+    _debugLog(() => "📄 DATA: ${response.data}");
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       return parser(response.data);
@@ -75,12 +72,9 @@ Future<T> callApi<T>(
       );
     }
   } on DioException catch (e) {
-    log("❌ API ERROR [${e.response?.statusCode}] $url");
-    log("⚠️ MESSAGE: ${e.message}");
-    if (e.response?.data != null) {
-      log("📄 ERROR DATA: ${e.response?.data}");
-    }
-    log("------------------------------------------------------------------");
+    _debugLog(() => "❌ API ERROR [${e.response?.statusCode}] $url");
+    _debugLog(() => "⚠️ MESSAGE: ${e.message}");
+    _debugLog(() => "📄 ERROR DATA: ${e.response?.data}");
 
     String errorMessage = dioExceptionMessage(e.type);
     String? errorCode;
@@ -111,7 +105,7 @@ Future<T> callApi<T>(
       data: errorData,
     );
   } catch (e) {
-    log("❌ UNKNOWN ERROR: $e");
+    _debugLog(() => "❌ UNKNOWN ERROR: $e");
     // 📊 LOG ERROR (if not suppressed)
     if (logErrorEvent) {
       AnalyticsService().logError(message: 'Unknown Error: $e at $url');
@@ -119,6 +113,11 @@ Future<T> callApi<T>(
 
     throw ApiException(message: 'Something went wrong');
   }
+}
+
+/// The message is only built in debug builds.
+void _debugLog(String Function() message) {
+  if (kDebugMode) log(message());
 }
 
 class ApiException implements Exception {

@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'package:exim_lab/common/widgets/auto_scroller.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:exim_lab/core/constants/gallery_constants.dart';
 import 'package:exim_lab/features/app_content/data/models/app_content_models.dart';
@@ -17,30 +17,10 @@ class GalleryMarquee extends StatefulWidget {
 }
 
 class _GalleryMarqueeState extends State<GalleryMarquee> {
-  late ScrollController _scrollController;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController = ScrollController();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _startAutoScroll();
-    });
-  }
-
-  void _startAutoScroll() {
-    _timer = Timer.periodic(const Duration(milliseconds: 30), (timer) {
-      if (_scrollController.hasClients) {
-        double currentScroll = _scrollController.offset;
-        _scrollController.jumpTo(currentScroll + 1.0);
-      }
-    });
-  }
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void dispose() {
-    _timer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -96,24 +76,33 @@ class _GalleryMarqueeState extends State<GalleryMarquee> {
         ),
         SizedBox(
           height: 18.h,
-          child: ListView.builder(
+          child: AutoScroller(
             controller: _scrollController,
-            scrollDirection: Axis.horizontal,
-            physics: const NeverScrollableScrollPhysics(),
-            // Infinite loop using modulo
-            itemBuilder: (context, index) {
-              final i = index % count;
-              return _buildGalleryCard(
-                context,
-                stories.isNotEmpty ? null : urls[i],
-                stories.isNotEmpty ? stories[i] : null,
-              );
-            },
+            pixelsPerSecond: 33,
+            child: ListView.builder(
+              controller: _scrollController,
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              // Infinite loop using modulo
+              itemBuilder: (context, index) {
+                final i = index % count;
+                return _buildGalleryCard(
+                  context,
+                  stories.isNotEmpty ? null : urls[i],
+                  stories.isNotEmpty ? stories[i] : null,
+                );
+              },
+            ),
           ),
         ),
       ],
     );
   }
+
+  // Decode near the card's size, not the camera original. A little wider than
+  // the card because `cover` crops landscape photos.
+  int _decodeWidth(BuildContext context) =>
+      (55.w * MediaQuery.devicePixelRatioOf(context)).round();
 
   Widget _buildGalleryCard(BuildContext context, String? url, MediaItem? item) {
     return Container(
@@ -132,10 +121,11 @@ class _GalleryMarqueeState extends State<GalleryMarquee> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: item != null
-            ? CachedMediaImage(item: item)
+            ? CachedMediaImage(item: item, cacheWidth: _decodeWidth(context))
             : CachedNetworkImage(
                 imageUrl: url!,
                 fit: BoxFit.cover,
+                memCacheWidth: _decodeWidth(context),
                 placeholder: (context, url) => Container(
                   color: Colors.white.withValues(alpha: 0.05),
                   child: const Center(
