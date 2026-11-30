@@ -30,6 +30,10 @@ class AuthProvider extends ChangeNotifier {
   UserModel? _user;
   UserModel? get user => _user;
 
+  /// True when the number being verified had no account before this OTP.
+  bool _isNewUser = false;
+  bool get isNewUser => _isNewUser;
+
   AuthProvider() {
     _loadUser();
   }
@@ -68,6 +72,8 @@ class AuthProvider extends ChangeNotifier {
     try {
       final response = await _dataSource.sendOtp(mobile);
       _otpMessage = response['message'];
+      // Strict `== false`: an absent flag must not put the code step in the way.
+      _isNewUser = response['userExists'] == false;
 
       // 💡 Prevent tour for existing users
       if (response['userExists'] == true) {

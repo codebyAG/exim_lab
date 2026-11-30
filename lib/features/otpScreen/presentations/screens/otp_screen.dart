@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:animate_do/animate_do.dart';
+import 'package:exim_lab/features/coupons/data/services/coupon_service.dart';
+import 'package:exim_lab/features/coupons/presentation/screens/coupon_code_screen.dart';
 import 'package:exim_lab/features/login/presentations/states/auth_provider.dart';
 import 'package:exim_lab/localization/app_localization.dart';
 import 'package:flutter/material.dart';
@@ -105,12 +107,32 @@ class _OtpScreenState extends State<OtpScreen> {
       // 🚀 REFRESH MODULES FOR THE NEW USER
       await context.read<ModuleProvider>().fetchModules();
       
+      // New signups with no offer waiting get a skippable code step. When an
+      // offer is waiting, the dashboard shows the activation sheet itself.
+      final askForCode =
+          authProvider.isNewUser &&
+          (await CouponService().available().timeout(
+            const Duration(seconds: 5),
+            onTimeout: () => const [],
+          )).isEmpty;
+
       if (!mounted) return;
-      Navigator.pushAndRemoveUntil(
-        context,
+      final navigator = Navigator.of(context);
+      void openDashboard() => navigator.pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => DashboardScreen()),
         (route) => false,
       );
+
+      if (askForCode) {
+        navigator.pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (_) => CouponCodeScreen(onDone: openDashboard),
+          ),
+          (route) => false,
+        );
+      } else {
+        openDashboard();
+      }
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

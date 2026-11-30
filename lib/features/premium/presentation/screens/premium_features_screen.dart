@@ -4,6 +4,10 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:sizer/sizer.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import 'package:exim_lab/core/navigation/app_navigator.dart';
+import 'package:exim_lab/features/coupons/presentation/screens/coupon_code_screen.dart';
+import 'package:exim_lab/features/coupons/presentation/widgets/coupon_activation_sheet.dart';
+import 'package:exim_lab/localization/app_localization.dart';
 import 'package:exim_lab/core/functions/whatsapp_utils.dart';
 import 'package:exim_lab/core/services/analytics_service.dart';
 import 'package:exim_lab/core/utils/icon_mapper.dart';
@@ -98,7 +102,9 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
     super.initState();
     context.read<AnalyticsService>().logPremiumPageView();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<PremiumProvider>().load();
+      if (!mounted) return;
+      context.read<PremiumProvider>().load();
+      checkAndShowCouponOffers(context);
     });
   }
 
@@ -230,6 +236,18 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
       padding: EdgeInsets.zero,
       children: [
         _buildTopBar(isPremium),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: _P.navy),
+            onPressed: () =>
+                AppNavigator.push(context, const CouponCodeScreen()),
+            icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+            label: Text(
+              AppLocalizations.of(context).translate('coupon_have_code'),
+            ),
+          ),
+        ),
         // 1 + 2 — hero heading/subheading and hero visual
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 5.w),

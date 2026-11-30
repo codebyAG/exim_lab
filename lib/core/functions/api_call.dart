@@ -84,10 +84,12 @@ Future<T> callApi<T>(
 
     String errorMessage = dioExceptionMessage(e.type);
     String? errorCode;
+    Map<String, dynamic>? errorData;
 
     // 🔍 Extract server-provided error message if available (e.g. 400 Bad Request)
     if (e.response?.data != null && e.response?.data is Map) {
       final resData = e.response?.data as Map;
+      errorData = Map<String, dynamic>.from(resData);
       final serverMsg =
           resData['message'] ?? resData['msg'] ?? resData['status'];
       if (serverMsg != null && serverMsg is String) {
@@ -106,6 +108,7 @@ Future<T> callApi<T>(
       message: errorMessage,
       statusCode: e.response?.statusCode,
       code: errorCode,
+      data: errorData,
     );
   } catch (e) {
     log("❌ UNKNOWN ERROR: $e");
@@ -125,7 +128,10 @@ class ApiException implements Exception {
   /// Machine-readable error code from the server body (e.g. `COUPON_EXPIRED`).
   final String? code;
 
-  ApiException({required this.message, this.statusCode, this.code});
+  /// The raw error body, for endpoints that send extra fields with a failure.
+  final Map<String, dynamic>? data;
+
+  ApiException({required this.message, this.statusCode, this.code, this.data});
 
   @override
   String toString() => message;

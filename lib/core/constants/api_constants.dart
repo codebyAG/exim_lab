@@ -91,6 +91,11 @@ class ApiConstants {
   static String paymentsStatus(String orderId) =>
       '$baseUrl/api/payments/status/$orderId';
 
+  // 🎟 COUPONS (offline buyers activate without payment)
+  static const String couponsAvailable = '$baseUrl/api/coupons/available';
+  static const String couponsPreview = '$baseUrl/api/coupons/preview';
+  static const String couponsRedeem = '$baseUrl/api/coupons/redeem';
+
   // 🎞 APP CONTENT (hero / testimonials / success stories manifest)
   static const String appContentManifest = '$baseUrl/api/app-content/manifest';
 

@@ -69,6 +69,7 @@ import 'package:exim_lab/features/dashboard/presentation/widgets/gallery_marquee
 import 'package:exim_lab/features/app_content/presentation/widgets/app_content_sections.dart';
 import 'package:exim_lab/features/payments/presentation/providers/payment_provider.dart';
 import 'package:exim_lab/core/constants/app_contants.dart';
+import 'package:exim_lab/features/coupons/presentation/widgets/coupon_activation_sheet.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/one_on_one_promo_banner.dart';
 import 'package:animate_do/animate_do.dart';
 import 'dart:async';
@@ -198,6 +199,11 @@ class _DashboardBodyState extends State<_DashboardBody> {
         if (moduleProvider.isEnabled('shortVideos')) {
           // ignore: use_build_context_synchronously
           context.read<ShortsProvider>().fetchShorts();
+        }
+
+        // A waiting offer comes before the tour / interest / promo prompts.
+        if (mounted) {
+          await checkAndShowCouponOffers(context);
         }
 
         if (mounted) {
