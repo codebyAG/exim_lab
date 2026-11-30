@@ -69,6 +69,7 @@ import 'package:exim_lab/features/dashboard/presentation/widgets/gallery_marquee
 import 'package:exim_lab/features/app_content/presentation/widgets/app_content_sections.dart';
 import 'package:exim_lab/features/payments/presentation/providers/payment_provider.dart';
 import 'package:exim_lab/core/constants/app_contants.dart';
+import 'package:exim_lab/features/webinar_replay/presentation/widgets/replay_badge.dart';
 import 'package:exim_lab/features/coupons/presentation/widgets/coupon_activation_sheet.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/one_on_one_promo_banner.dart';
 import 'package:animate_do/animate_do.dart';
@@ -1791,6 +1792,9 @@ class _DashboardBodyState extends State<_DashboardBody> {
             ],
           ),
         ),
+
+        // 📼 Recorded webinar (hidden when there is none)
+        const Positioned(right: 16, bottom: 16, child: ReplayBadge()),
 
         // 🧠 Point 12: Random Search Assistant Prompt
         if (_showAssistantPrompt)

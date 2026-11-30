@@ -96,6 +96,12 @@ class ApiConstants {
   static const String couponsPreview = '$baseUrl/api/coupons/preview';
   static const String couponsRedeem = '$baseUrl/api/coupons/redeem';
 
+  // 📼 WEBINAR REPLAY
+  static const String webinarReplayCurrent =
+      '$baseUrl/api/webinar-replay/current';
+  static String webinarReplayComments(String webinarId) =>
+      '$baseUrl/api/webinar-replay/$webinarId/comments';
+
   // 🎞 APP CONTENT (hero / testimonials / success stories manifest)
   static const String appContentManifest = '$baseUrl/api/app-content/manifest';
 

@@ -1,0 +1,434 @@
+import 'package:exim_lab/core/functions/api_call.dart';
+import 'package:exim_lab/core/navigation/app_navigator.dart';
+import 'package:exim_lab/core/services/analytics_service.dart';
+import 'package:exim_lab/core/services/internal_link_router.dart';
+import 'package:exim_lab/features/login/presentations/states/auth_provider.dart';
+import 'package:exim_lab/features/webinar_replay/data/models/replay_models.dart';
+import 'package:exim_lab/features/webinar_replay/data/services/replay_service.dart';
+import 'package:exim_lab/features/webinar_replay/data/services/replay_video_cache.dart';
+import 'package:exim_lab/features/webinar_replay/presentation/widgets/replay_chat_panel.dart';
+import 'package:exim_lab/features/welcome/presentation/screens/welcome_screen.dart';
+import 'package:exim_lab/localization/app_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
+
+/// Plays a recorded webinar on loop, with its chat replayed in sync.
+class ReplayPlayerScreen extends StatefulWidget {
+  final ReplayData data;
+
+  const ReplayPlayerScreen({super.key, required this.data});
+
+  @override
+  State<ReplayPlayerScreen> createState() => _ReplayPlayerScreenState();
+}
+
+class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
+    with WidgetsBindingObserver {
+  final _cache = ReplayVideoCache();
+  final _watched = Stopwatch();
+  late final ChatTimeline _timeline = ChatTimeline(widget.data.comments);
+  late final AnalyticsService _analytics = context.read<AnalyticsService>();
+  late bool _commentsAllowed = widget.data.webinar.allowViewerComments;
+
+  VideoPlayerController? _controller;
+  bool _failed = false;
+  bool _ctaVisible = false;
+  bool _playing = false;
+  // Keeps the half-typed comment when the phone is rotated.
+  final _chatKey = GlobalKey();
+  bool _resumeOnForeground = false;
+
+  ReplayWebinar get _webinar => widget.data.webinar;
+
+  double get _position =>
+      (_controller?.value.position.inMilliseconds ?? 0) / 1000;
+
+  @override
+  void initState() {
+    super.initState();
+    _analytics; // resolve now: context is unusable in dispose()
+    WidgetsBinding.instance.addObserver(this);
+    // The app is portrait-locked; the player alone allows landscape.
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    _init();
+  }
+
+  @override
+  void dispose() {
+    _watched.stop();
+    if (_watched.elapsed.inSeconds > 0) {
+      _analytics.logEvent(
+        'webinar_play_seconds',
+        parameters: {'seconds': _watched.elapsed.inSeconds},
+      );
+    }
+    WidgetsBinding.instance.removeObserver(this);
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    _controller?.removeListener(_onTick);
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final c = _controller;
+    if (c == null) return;
+    if (state == AppLifecycleState.resumed) {
+      if (_resumeOnForeground) c.play();
+      _resumeOnForeground = false;
+    } else if (c.value.isPlaying) {
+      _resumeOnForeground = true;
+      c.pause();
+    }
+  }
+
+  Future<void> _init() async {
+    final local = await _cache.fileFor(_webinar);
+    VideoPlayerController? c;
+    if (local != null) {
+      c = await _open(VideoPlayerController.file(local));
+      // Corrupt copy: drop it so it is downloaded again.
+      if (c == null) await _cache.remove(_webinar);
+    }
+    if (c == null) {
+      c = await _open(
+        VideoPlayerController.networkUrl(Uri.parse(_webinar.videoUrl)),
+      );
+      if (c != null) _cache.download(_webinar);
+    }
+    if (!mounted) {
+      await c?.dispose();
+      return;
+    }
+    if (c == null) {
+      setState(() => _failed = true);
+      return;
+    }
+
+    await c.setLooping(true);
+    final start = widget.data.startSecond(DateTime.now());
+    if (start > 0) await c.seekTo(Duration(seconds: start));
+    if (!mounted) {
+      await c.dispose();
+      return;
+    }
+    c.addListener(_onTick);
+    setState(() => _controller = c);
+    await c.play();
+  }
+
+  Future<VideoPlayerController?> _open(VideoPlayerController c) async {
+    try {
+      await c.initialize();
+      return c;
+    } catch (_) {
+      await c.dispose();
+      return null;
+    }
+  }
+
+  void _onTick() {
+    final c = _controller;
+    if (c == null || !mounted) return;
+    c.value.isPlaying ? _watched.start() : _watched.stop();
+
+    final t = _position;
+    final chatChanged = _timeline.update(t);
+    final cta = _webinar.cta?.isVisibleAt(t) ?? false;
+    final playing = c.value.isPlaying;
+    if (chatChanged || cta != _ctaVisible || playing != _playing) {
+      setState(() {
+        _ctaVisible = cta;
+        _playing = playing;
+      });
+    }
+  }
+
+  void _togglePlay() {
+    final c = _controller;
+    if (c == null) return;
+    setState(() => c.value.isPlaying ? c.pause() : c.play());
+  }
+
+  Future<void> _openCta() async {
+    final url = _webinar.cta!.url;
+    _analytics.logEvent('webinar_cta_tap');
+    if (InternalLinkRouter.isInternalLink(url)) {
+      await _controller?.pause();
+      if (mounted) InternalLinkRouter.tryOpen(context, url);
+      return;
+    }
+    final uri = Uri.tryParse(url);
+    if (uri != null) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  /// Returns true when the comment was accepted (so the input can clear).
+  Future<bool> _postComment(String text) async {
+    try {
+      final comment = await ReplayService().postComment(
+        webinarId: _webinar.id,
+        text: text,
+        atSecond: _position.floor(),
+      );
+      if (!mounted) return false;
+      _analytics.logEvent('webinar_comment_post');
+      setState(() => _timeline.addOwn(comment));
+      return true;
+    } on ApiException catch (e) {
+      if (!mounted) return false;
+      _handlePostError(e);
+      return false;
+    }
+  }
+
+  void _handlePostError(ApiException e) {
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (e.statusCode == 401) {
+      _controller?.pause();
+      _askToLogInAgain();
+    } else if (e.code == 'COMMENTS_DISABLED') {
+      setState(() => _commentsAllowed = false);
+    } else if (e.code == 'NOT_FOUND') {
+      messenger.showSnackBar(
+        SnackBar(content: Text(t.translate('webinar_removed'))),
+      );
+      Navigator.of(context).pop();
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _askToLogInAgain() async {
+    final t = AppLocalizations.of(context);
+    final auth = context.read<AuthProvider>();
+    final login = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(t.translate('webinar_session_expired')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t.translate('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t.translate('webinar_log_in')),
+          ),
+        ],
+      ),
+    );
+    if (login != true) return;
+    await auth.logout();
+    if (mounted) AppNavigator.clearAndGo(context, const WelcomeScreen());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final landscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
+    final loggedIn = context.select<AuthProvider, bool>((a) => a.user != null);
+
+    // No room for the CTA while the keyboard is up.
+    final typing = MediaQuery.of(context).viewInsets.bottom > 0;
+
+    final chat = ReplayChatPanel(
+      key: _chatKey,
+      comments: _timeline.visible,
+      canComment: _commentsAllowed && loggedIn && _controller != null,
+      showLoginHint: _commentsAllowed && !loggedIn,
+      onSend: _postComment,
+    );
+    final cta = _ctaVisible && !typing && _webinar.cta != null
+        ? _ctaButton()
+        : null;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF020C28),
+      body: SafeArea(
+        child: landscape
+            ? Row(
+                children: [
+                  Expanded(flex: 3, child: Center(child: _video())),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      children: [
+                        ?cta,
+                        Expanded(child: chat),
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                children: [
+                  _header(),
+                  _video(),
+                  ?cta,
+                  Expanded(child: chat),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    final t = AppLocalizations.of(context);
+    final recorded = _webinar.recordedAt;
+    return Row(
+      children: [
+        const BackButton(color: Colors.white),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _webinar.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (recorded != null)
+                  Text(
+                    t.translate(
+                      'webinar_recorded_on',
+                      args: {
+                        'date': DateFormat(
+                          'd MMM yyyy',
+                          t.locale.languageCode,
+                        ).format(recorded),
+                      },
+                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+      ],
+    );
+  }
+
+  Widget _video() {
+    final c = _controller;
+    return AspectRatio(
+      aspectRatio: c?.value.aspectRatio ?? 16 / 9,
+      child: ColoredBox(
+        color: Colors.black,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (c != null)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _togglePlay,
+                child: VideoPlayer(c),
+              )
+            else if (_failed)
+              Center(
+                child: Text(
+                  AppLocalizations.of(context).translate('webinar_video_error'),
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              )
+            else if (_webinar.thumbnailUrl.isNotEmpty)
+              Image.network(
+                _webinar.thumbnailUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox(),
+              ),
+            if (c == null && !_failed)
+              const Center(child: CircularProgressIndicator()),
+            if (c != null && !c.value.isPlaying)
+              const IgnorePointer(
+                child: Center(
+                  child: Icon(
+                    Icons.play_circle_fill_rounded,
+                    color: Colors.white70,
+                    size: 64,
+                  ),
+                ),
+              ),
+            // Synced mode keeps everyone at the same point: no scrubbing.
+            if (c != null && !_webinar.synced)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: VideoProgressIndicator(
+                  c,
+                  allowScrubbing: true,
+                  padding: const EdgeInsets.only(top: 12),
+                ),
+              ),
+            Positioned(left: 10, top: 10, child: _replayPill()),
+            if (MediaQuery.of(context).orientation == Orientation.landscape)
+              const Positioned(
+                right: 4,
+                top: 4,
+                child: CloseButton(color: Colors.white),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _replayPill() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFC8151B),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        '● ${AppLocalizations.of(context).translate('webinar_replay_pill')}',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
+  Widget _ctaButton() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      child: SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFFFD000),
+            foregroundColor: const Color(0xFF020C28),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+          ),
+          onPressed: _openCta,
+          child: Text(
+            _webinar.cta!.label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+      ),
+    );
+  }
+}

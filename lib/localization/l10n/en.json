@@ -350,5 +350,17 @@
   "coupon_err_generic": "Something went wrong. Please try again.",
   "coupon_contact_us": "Contact us",
   "coupon_retry": "Retry",
-  "coupon_support_message": "Hi, my code {code} isn't working. My number is {mobile}."
+  "coupon_support_message": "Hi, my code {code} isn't working. My number is {mobile}.",
+  "webinar_badge": "WEBINAR REPLAY",
+  "webinar_replay_pill": "REPLAY",
+  "webinar_recorded_on": "Recorded on {date}",
+  "webinar_tag_session": "From the live session",
+  "webinar_tag_viewer": "Viewer",
+  "webinar_pending": "Pending review",
+  "webinar_comment_hint": "Add a comment",
+  "webinar_login_to_comment": "Log in to comment",
+  "webinar_removed": "This replay is no longer available",
+  "webinar_video_error": "Couldn't play the video",
+  "webinar_session_expired": "Your session has expired. Please log in again.",
+  "webinar_log_in": "Log in"
 }

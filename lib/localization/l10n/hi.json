@@ -330,5 +330,17 @@
   "coupon_err_generic": "कुछ गलत हो गया। कृपया दोबारा कोशिश करें।",
   "coupon_contact_us": "हमसे संपर्क करें",
   "coupon_retry": "दोबारा कोशिश करें",
-  "coupon_support_message": "नमस्ते, मेरा कोड {code} काम नहीं कर रहा। मेरा नंबर {mobile} है।"
+  "coupon_support_message": "नमस्ते, मेरा कोड {code} काम नहीं कर रहा। मेरा नंबर {mobile} है।",
+  "webinar_badge": "वेबिनार रीप्ले",
+  "webinar_replay_pill": "रीप्ले",
+  "webinar_recorded_on": "{date} को रिकॉर्ड किया गया",
+  "webinar_tag_session": "लाइव सेशन से",
+  "webinar_tag_viewer": "दर्शक",
+  "webinar_pending": "रिव्यू बाकी",
+  "webinar_comment_hint": "कमेंट लिखें",
+  "webinar_login_to_comment": "कमेंट करने के लिए लॉग इन करें",
+  "webinar_removed": "यह रीप्ले अब उपलब्ध नहीं है",
+  "webinar_video_error": "वीडियो नहीं चल सका",
+  "webinar_session_expired": "आपका सेशन समाप्त हो गया है। कृपया दोबारा लॉग इन करें।",
+  "webinar_log_in": "लॉग इन"
 }
