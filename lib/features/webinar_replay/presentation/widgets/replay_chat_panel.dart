@@ -54,12 +54,24 @@ class _ReplayChatPanelState extends State<ReplayChatPanel> {
       children: [
         Expanded(
           // Reversed so the newest comment stays in view without scrolling.
-          child: ListView.builder(
-            reverse: true,
-            padding: const EdgeInsets.all(12),
-            itemCount: comments.length,
-            itemBuilder: (_, i) => _tile(comments[comments.length - 1 - i]),
-          ),
+          child: comments.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      t.translate('webinar_no_comments'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white54),
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  reverse: true,
+                  padding: const EdgeInsets.all(12),
+                  itemCount: comments.length,
+                  itemBuilder: (_, i) =>
+                      _tile(comments[comments.length - 1 - i]),
+                ),
         ),
         if (widget.canComment)
           Padding(

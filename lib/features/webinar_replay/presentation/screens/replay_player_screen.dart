@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:exim_lab/core/functions/api_call.dart';
+import 'package:exim_lab/core/widgets/floating_help_button.dart';
 import 'package:exim_lab/core/navigation/app_navigator.dart';
 import 'package:exim_lab/core/services/analytics_service.dart';
 import 'package:exim_lab/core/services/internal_link_router.dart';
@@ -30,7 +34,10 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
     with WidgetsBindingObserver {
   final _cache = ReplayVideoCache();
   final _watched = Stopwatch();
-  late final ChatTimeline _timeline = ChatTimeline(widget.data.comments);
+  late final ChatTimeline _timeline = ChatTimeline(
+    widget.data.comments,
+    showAll: _webinar.durationSeconds > 0 && _webinar.durationSeconds < 60,
+  );
   late final AnalyticsService _analytics = context.read<AnalyticsService>();
   late bool _commentsAllowed = widget.data.webinar.allowViewerComments;
 
@@ -41,6 +48,7 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
   // Keeps the half-typed comment when the phone is rotated.
   final _chatKey = GlobalKey();
   bool _resumeOnForeground = false;
+  Timer? _commentTimer;
 
   ReplayWebinar get _webinar => widget.data.webinar;
 
@@ -58,11 +66,38 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+    // The floating help button would sit on top of the chat. Deferred:
+    // it can't be rebuilt while this screen is still being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) FloatingHelpButton.visible.value = false;
+    });
     _init();
+    _refreshComments();
+    _startCommentPolling();
+  }
+
+  void _startCommentPolling() {
+    _commentTimer?.cancel();
+    _commentTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _refreshComments(),
+    );
+  }
+
+  /// The data passed in may be old: comments approved since then only
+  /// arrive with a new fetch.
+  Future<void> _refreshComments() async {
+    final latest = await ReplayService().current();
+    if (!mounted || latest == null || latest.webinar.id != _webinar.id) return;
+    if (_timeline.merge(latest.comments)) setState(() {});
   }
 
   @override
   void dispose() {
+    _commentTimer?.cancel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      FloatingHelpButton.visible.value = true;
+    });
     _watched.stop();
     if (_watched.elapsed.inSeconds > 0) {
       _analytics.logEvent(
@@ -79,6 +114,12 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshComments();
+      _startCommentPolling();
+    } else if (state == AppLifecycleState.paused) {
+      _commentTimer?.cancel();
+    }
     final c = _controller;
     if (c == null) return;
     if (state == AppLifecycleState.resumed) {
@@ -178,7 +219,11 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
       final comment = await ReplayService().postComment(
         webinarId: _webinar.id,
         text: text,
-        atSecond: _position.floor(),
+        // A comment on the very last second would never be reached again
+        // before the video loops.
+        atSecond: _webinar.durationSeconds > 1
+            ? math.min(_position.floor(), _webinar.durationSeconds - 1)
+            : _position.floor(),
       );
       if (!mounted) return false;
       _analytics.logEvent('webinar_comment_post');

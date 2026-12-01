@@ -1,4 +1,5 @@
 import 'package:exim_lab/core/services/analytics_service.dart';
+import 'package:exim_lab/core/widgets/floating_help_button.dart';
 import 'package:exim_lab/features/tools/data/models/export_costing.dart';
 import 'package:exim_lab/features/tools/presentation/widgets/export_calc_widgets.dart';
 import 'package:exim_lab/localization/app_localization.dart';
@@ -52,7 +53,19 @@ class _ExportPriceCalculatorScreenState
   Incoterm _incoterm = Incoterm.fob;
 
   @override
+  void initState() {
+    super.initState();
+    // Deferred: it can't be rebuilt while this screen is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) FloatingHelpButton.visible.value = false;
+    });
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      FloatingHelpButton.visible.value = true;
+    });
     for (final c in [
       _product,
       _quantity,
@@ -111,10 +124,15 @@ class _ExportPriceCalculatorScreenState
         appBar: AppBar(
           backgroundColor: calcNavy,
           foregroundColor: Colors.white,
+          iconTheme: const IconThemeData(color: Colors.white),
           centerTitle: true,
           title: Text(
             _t.translate('export_calc_title'),
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         body: SafeArea(
@@ -172,7 +190,7 @@ class _ExportPriceCalculatorScreenState
           totalKey: 'xc_port_total',
           keys: portCostKeys,
           total: _costing.portTotal,
-          footer: _profitField(),
+          header: _profitField(),
         );
       default:
         return _resultsPage();
@@ -335,6 +353,7 @@ class _ExportPriceCalculatorScreenState
           _label('xc_shipment_type'),
           SegmentedButton<bool>(
             showSelectedIcon: false,
+            style: _segmentStyle,
             segments: const [
               ButtonSegment(value: true, label: Text('FCL')),
               ButtonSegment(value: false, label: Text('LCL')),
@@ -353,6 +372,7 @@ class _ExportPriceCalculatorScreenState
           _label('xc_transport'),
           SegmentedButton<bool>(
             showSelectedIcon: false,
+            style: _segmentStyle,
             segments: [
               ButtonSegment(value: true, label: Text(_t.translate('xc_rail'))),
               ButtonSegment(value: false, label: Text(_t.translate('xc_road'))),
@@ -393,6 +413,11 @@ class _ExportPriceCalculatorScreenState
   }
 
   static const _gap = SizedBox(height: 14);
+
+  static final _segmentStyle = SegmentedButton.styleFrom(
+    selectedBackgroundColor: calcBlue,
+    selectedForegroundColor: Colors.white,
+  );
 
   Widget _label(
     String key, {
@@ -450,7 +475,7 @@ class _ExportPriceCalculatorScreenState
     required String totalKey,
     required List<String> keys,
     required double total,
-    Widget? footer,
+    Widget? header,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -460,6 +485,7 @@ class _ExportPriceCalculatorScreenState
           title: '$number. ${_t.translate(titleKey)}',
           subtitle: _t.translate(subtitleKey),
         ),
+        ?header,
         for (final key in keys)
           CalcChargeRow(
             key: ValueKey(key),
@@ -479,14 +505,13 @@ class _ExportPriceCalculatorScreenState
           color: calcBlue.withValues(alpha: 0.1),
           strong: true,
         ),
-        ?footer,
       ],
     );
   }
 
   Widget _profitField() {
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.only(bottom: 8),
       child: CalcChargeRow(
         label: _t.translate('xc_profit_percent'),
         controller: _profit,

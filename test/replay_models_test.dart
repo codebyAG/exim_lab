@@ -30,6 +30,7 @@ ReplayComment _comment(int at) => ReplayComment(
 );
 
 void main() {
+  mergeTests();
   final fetched = DateTime(2026, 11, 30, 10);
 
   test('no webinar means nothing to show', () {
@@ -112,5 +113,33 @@ void main() {
       chat.update(40);
       expect(chat.visible.map((c) => c.atSecond), [1, 5, 30]);
     });
+  });
+}
+
+// Comments approved after the player opened.
+void mergeTests() {
+  test('a short video keeps every comment on screen, also after a loop', () {
+    final chat = ChatTimeline([_comment(11)], showAll: true);
+    expect(chat.visible.length, 1);
+    chat.update(0);
+    chat.merge([_comment(3)]);
+    expect(chat.visible.map((c) => c.atSecond), [3, 11]);
+  });
+
+  test('newly approved comments appear, in time order, without duplicates', () {
+    final chat = ChatTimeline([_comment(1), _comment(10)]);
+    chat.update(12);
+    expect(chat.merge([_comment(1), _comment(5), _comment(10)]), isTrue);
+    expect(chat.visible.map((c) => c.atSecond), [1, 5, 10]);
+    expect(chat.merge([_comment(5)]), isFalse);
+  });
+
+  test('a comment ahead of the playhead waits for its second', () {
+    final chat = ChatTimeline([_comment(1)]);
+    chat.update(2);
+    chat.merge([_comment(8)]);
+    expect(chat.visible.map((c) => c.atSecond), [1]);
+    chat.update(9);
+    expect(chat.visible.map((c) => c.atSecond), [1, 8]);
   });
 }

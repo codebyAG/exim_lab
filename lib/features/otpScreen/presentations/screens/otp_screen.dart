@@ -84,8 +84,9 @@ class _OtpScreenState extends State<OtpScreen> {
   void _handleResend() async {
     if (_resendSeconds > 0) return;
     final authProvider = context.read<AuthProvider>();
-    final success =
-        await authProvider.sendOtp(authProvider.currentMobile ?? '');
+    final success = await authProvider.sendOtp(
+      authProvider.currentMobile ?? '',
+    );
     if (success && mounted) {
       _startResendTimer();
     }
@@ -94,19 +95,23 @@ class _OtpScreenState extends State<OtpScreen> {
   void _handleVerify() async {
     final t = AppLocalizations.of(context);
     if (_otp.length != 4) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t.translate('enter_valid_otp'))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(t.translate('enter_valid_otp'))));
       return;
     }
 
     final authProvider = context.read<AuthProvider>();
+    // Taken before the awaits: Back may remove this screen while they run,
+    // and a signed-in user must still reach the dashboard.
+    final navigator = Navigator.of(context);
+    final moduleProvider = context.read<ModuleProvider>();
     final success = await authProvider.verifyOtp(_otp);
 
-    if (success && mounted) {
+    if (success) {
       // 🚀 REFRESH MODULES FOR THE NEW USER
-      await context.read<ModuleProvider>().fetchModules();
-      
+      await moduleProvider.fetchModules();
+
       // New signups with no offer waiting get a skippable code step. When an
       // offer is waiting, the dashboard shows the activation sheet itself.
       final askForCode =
@@ -116,8 +121,7 @@ class _OtpScreenState extends State<OtpScreen> {
             onTimeout: () => const [],
           )).isEmpty;
 
-      if (!mounted) return;
-      final navigator = Navigator.of(context);
+      if (!navigator.mounted) return;
       void openDashboard() => navigator.pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => DashboardScreen()),
         (route) => false,
@@ -159,234 +163,242 @@ class _OtpScreenState extends State<OtpScreen> {
         children: [
           SafeArea(
             child: CustomScrollView(
-          physics: const ClampingScrollPhysics(),
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // BACK
-                    IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: Icon(Icons.arrow_back, color: cs.onSurface),
-                      padding: EdgeInsets.zero,
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // BRAND MARK
-                    FadeInDown(
-                      duration: const Duration(milliseconds: 600),
-                      child: Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
+              physics: const ClampingScrollPhysics(),
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // BACK
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: Icon(Icons.arrow_back, color: cs.onSurface),
+                          padding: EdgeInsets.zero,
                         ),
-                        child: Icon(
-                          Icons.lock_open_rounded,
-                          color: cs.primary,
-                          size: 28,
+
+                        const SizedBox(height: 20),
+
+                        // BRAND MARK
+                        FadeInDown(
+                          duration: const Duration(milliseconds: 600),
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: cs.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(
+                              Icons.lock_open_rounded,
+                              color: cs.primary,
+                              size: 28,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
 
-                    const SizedBox(height: 20),
+                        const SizedBox(height: 20),
 
-                    // HEADER
-                    FadeInDown(
-                      delay: const Duration(milliseconds: 100),
-                      duration: const Duration(milliseconds: 600),
-                      child: Text(
-                        t.translate('verify_number'),
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          height: 1.1,
+                        // HEADER
+                        FadeInDown(
+                          delay: const Duration(milliseconds: 100),
+                          duration: const Duration(milliseconds: 600),
+                          child: Text(
+                            t.translate('verify_number'),
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              height: 1.1,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
 
-                    const SizedBox(height: 8),
+                        const SizedBox(height: 8),
 
-                    // SUBTITLE — with phone number
-                    FadeInDown(
-                      delay: const Duration(milliseconds: 200),
-                      duration: const Duration(milliseconds: 600),
-                      child: phone != null
-                          ? RichText(
-                              text: TextSpan(
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  color: cs.onSurface.withValues(alpha: 0.55),
-                                ),
-                                children: [
-                                  TextSpan(text: '${t.translate('otp_sent_to')}  '),
-                                  TextSpan(
-                                    text: '+91 $phone',
-                                    style: TextStyle(
-                                      color: cs.onSurface,
-                                      fontWeight: FontWeight.w700,
+                        // SUBTITLE — with phone number
+                        FadeInDown(
+                          delay: const Duration(milliseconds: 200),
+                          duration: const Duration(milliseconds: 600),
+                          child: phone != null
+                              ? RichText(
+                                  text: TextSpan(
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      color: cs.onSurface.withValues(
+                                        alpha: 0.55,
+                                      ),
                                     ),
+                                    children: [
+                                      TextSpan(
+                                        text: '${t.translate('otp_sent_to')}  ',
+                                      ),
+                                      TextSpan(
+                                        text: '+91 $phone',
+                                        style: TextStyle(
+                                          color: cs.onSurface,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            )
-                          : Text(
-                              t.translate('otp_subtitle'),
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                color: cs.onSurface.withValues(alpha: 0.55),
-                              ),
-                            ),
-                    ),
-
-                    const SizedBox(height: 44),
-
-                    // OTP FIELD — box shape
-                    FadeInLeft(
-                      delay: const Duration(milliseconds: 350),
-                      duration: const Duration(milliseconds: 500),
-                      child: PinCodeTextField(
-                        controller: _pinController,
-                        appContext: context,
-                        length: 4,
-                        keyboardType: TextInputType.number,
-                        autoFocus: true,
-                        animationType: AnimationType.scale,
-                        cursorColor: cs.primary,
-                        textStyle: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: cs.onSurface,
-                        ),
-                        pinTheme: PinTheme(
-                          shape: PinCodeFieldShape.box,
-                          borderRadius: BorderRadius.circular(14),
-                          fieldHeight: 60,
-                          fieldWidth: 60,
-                          activeFillColor: cs.primary.withValues(alpha: 0.08),
-                          selectedFillColor:
-                              cs.primary.withValues(alpha: 0.08),
-                          inactiveFillColor:
-                              cs.onSurface.withValues(alpha: 0.04),
-                          activeColor: cs.primary,
-                          selectedColor: cs.primary,
-                          inactiveColor:
-                              cs.outline.withValues(alpha: 0.5),
-                          borderWidth: 1.5,
-                        ),
-                        enableActiveFill: true,
-                        onChanged: (value) {
-                          setState(() => _otp = value);
-                          if (value.length == 4) {
-                            _handleVerify();
-                          }
-                        },
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // RESEND
-                    FadeInLeft(
-                      delay: const Duration(milliseconds: 450),
-                      duration: const Duration(milliseconds: 500),
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed:
-                              _resendSeconds > 0 ? null : _handleResend,
-                          style: TextButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(
-                            _resendSeconds > 0
-                                ? '${t.translate('resend_otp')} (${_resendSeconds}s)'
-                                : t.translate('resend_otp'),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: _resendSeconds > 0
-                                  ? cs.onSurface.withValues(alpha: 0.35)
-                                  : cs.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 36),
-
-                    // VERIFY BUTTON
-                    Consumer<AuthProvider>(
-                      builder: (context, provider, child) {
-                        return FadeInUp(
-                          delay: const Duration(milliseconds: 550),
-                          duration: const Duration(milliseconds: 500),
-                          child: SizedBox(
-                            width: double.infinity,
-                            height: 56,
-                            child: ElevatedButton(
-                              onPressed: provider.isLoading
-                                  ? null
-                                  : _handleVerify,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: cs.primary,
-                                foregroundColor: cs.onPrimary,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
+                                )
+                              : Text(
+                                  t.translate('otp_subtitle'),
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    color: cs.onSurface.withValues(alpha: 0.55),
+                                  ),
                                 ),
-                                elevation: 0,
-                              ),
-                              child: provider.isLoading
-                                  ? SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        color: cs.onPrimary,
-                                        strokeWidth: 2.5,
-                                      ),
-                                    )
-                                  : Text(
-                                      t.translate('verify'),
-                                      style: const TextStyle(
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                        ),
 
-                    const Spacer(),
+                        const SizedBox(height: 44),
 
-                    // FOOTER
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
-                      child: Center(
-                        child: FadeInUp(
-                          delay: const Duration(milliseconds: 700),
+                        // OTP FIELD — box shape
+                        FadeInLeft(
+                          delay: const Duration(milliseconds: 350),
                           duration: const Duration(milliseconds: 500),
-                          child: Text(
-                            t.translate('otp_footer'),
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: cs.onSurface.withValues(alpha: 0.4),
+                          child: PinCodeTextField(
+                            controller: _pinController,
+                            appContext: context,
+                            length: 4,
+                            keyboardType: TextInputType.number,
+                            autoFocus: true,
+                            animationType: AnimationType.scale,
+                            cursorColor: cs.primary,
+                            textStyle: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: cs.onSurface,
+                            ),
+                            pinTheme: PinTheme(
+                              shape: PinCodeFieldShape.box,
+                              borderRadius: BorderRadius.circular(14),
+                              fieldHeight: 60,
+                              fieldWidth: 60,
+                              activeFillColor: cs.primary.withValues(
+                                alpha: 0.08,
+                              ),
+                              selectedFillColor: cs.primary.withValues(
+                                alpha: 0.08,
+                              ),
+                              inactiveFillColor: cs.onSurface.withValues(
+                                alpha: 0.04,
+                              ),
+                              activeColor: cs.primary,
+                              selectedColor: cs.primary,
+                              inactiveColor: cs.outline.withValues(alpha: 0.5),
+                              borderWidth: 1.5,
+                            ),
+                            enableActiveFill: true,
+                            onChanged: (value) {
+                              setState(() => _otp = value);
+                              if (value.length == 4) {
+                                _handleVerify();
+                              }
+                            },
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // RESEND
+                        FadeInLeft(
+                          delay: const Duration(milliseconds: 450),
+                          duration: const Duration(milliseconds: 500),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _resendSeconds > 0
+                                  ? null
+                                  : _handleResend,
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                _resendSeconds > 0
+                                    ? '${t.translate('resend_otp')} (${_resendSeconds}s)'
+                                    : t.translate('resend_otp'),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: _resendSeconds > 0
+                                      ? cs.onSurface.withValues(alpha: 0.35)
+                                      : cs.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+
+                        const SizedBox(height: 36),
+
+                        // VERIFY BUTTON
+                        Consumer<AuthProvider>(
+                          builder: (context, provider, child) {
+                            return FadeInUp(
+                              delay: const Duration(milliseconds: 550),
+                              duration: const Duration(milliseconds: 500),
+                              child: SizedBox(
+                                width: double.infinity,
+                                height: 56,
+                                child: ElevatedButton(
+                                  onPressed: provider.isLoading
+                                      ? null
+                                      : _handleVerify,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: cs.primary,
+                                    foregroundColor: cs.onPrimary,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    elevation: 0,
+                                  ),
+                                  child: provider.isLoading
+                                      ? SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            color: cs.onPrimary,
+                                            strokeWidth: 2.5,
+                                          ),
+                                        )
+                                      : Text(
+                                          t.translate('verify'),
+                                          style: const TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+
+                        const Spacer(),
+
+                        // FOOTER
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 20),
+                          child: Center(
+                            child: FadeInUp(
+                              delay: const Duration(milliseconds: 700),
+                              duration: const Duration(milliseconds: 500),
+                              child: Text(
+                                t.translate('otp_footer'),
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: cs.onSurface.withValues(alpha: 0.4),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ],
+              ],
             ),
           ),
 

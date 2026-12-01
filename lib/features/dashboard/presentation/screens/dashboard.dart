@@ -1440,13 +1440,18 @@ class _DashboardBodyState extends State<_DashboardBody> {
           ),
         ),
 
-        // 📼 Recorded webinar (hidden when there is none)
-        const Positioned(right: 16, bottom: 16, child: ReplayBadge()),
+        // 📼 Recorded webinar (hidden when there is none). Moves up while
+        // the search prompt is showing so the two don't overlap.
+        Positioned(
+          right: 12,
+          bottom: _showAssistantPrompt ? 84 : 12,
+          child: const ReplayBadge(),
+        ),
 
         // 🧠 Point 12: Random Search Assistant Prompt
         if (_showAssistantPrompt)
           Positioned(
-            bottom: 12.h,
+            bottom: 12,
             right: 5.w,
             left: 5.w,
             child: FadeInUp(

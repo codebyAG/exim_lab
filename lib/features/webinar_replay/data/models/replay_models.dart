@@ -180,11 +180,19 @@ class ChatTimeline {
   double _position = 0;
   bool _started = false;
 
+  /// Show every comment all the time instead of following the video. On a
+  /// very short loop a comment would otherwise flash by and be cleared.
+  final bool showAll;
+
   /// [comments] must be sorted by `atSecond`.
-  ChatTimeline(List<ReplayComment> comments) : _all = List.of(comments);
+  ChatTimeline(List<ReplayComment> comments, {this.showAll = false})
+    : _all = List.of(comments) {
+    if (showAll) update(double.infinity);
+  }
 
   /// Returns true when [visible] changed.
   bool update(double seconds) {
+    if (showAll) seconds = double.infinity;
     var changed = false;
     if (seconds < _position - _rewindTolerance) {
       changed = visible.isNotEmpty;
@@ -207,14 +215,38 @@ class ChatTimeline {
     return changed;
   }
 
-  /// Adds the viewer's own comment so it appears straight away.
+  /// Adds a comment while playing (the viewer's own, or a newly approved one).
   void addOwn(ReplayComment comment) {
     var i = _all.indexWhere((c) => c.atSecond > comment.atSecond);
     if (i == -1) i = _all.length;
     _all.insert(i, comment);
-    if (i <= _next) {
+    // Already passed: show it now, in time order.
+    if (i < _next || comment.atSecond <= _position) {
       _next++;
-      visible.add(comment);
+      var v = visible.indexWhere((c) => c.atSecond > comment.atSecond);
+      if (v == -1) v = visible.length;
+      visible.insert(v, comment);
     }
+  }
+
+  /// Takes a fresh server list: adds unseen comments and replaces ones that
+  /// changed (a pending comment that is now approved). Returns true if the
+  /// timeline changed.
+  bool merge(List<ReplayComment> latest) {
+    var changed = false;
+    for (final comment in latest) {
+      if (comment.id.isEmpty) continue;
+      final i = _all.indexWhere((c) => c.id == comment.id);
+      if (i == -1) {
+        addOwn(comment);
+        changed = true;
+      } else if (_all[i].pending && !comment.pending) {
+        final v = visible.indexWhere((c) => c.id == comment.id);
+        if (v != -1) visible[v] = comment;
+        _all[i] = comment;
+        changed = true;
+      }
+    }
+    return changed;
   }
 }

@@ -35,9 +35,10 @@ InputDecoration calcDecoration(BuildContext context, {String? hint}) {
     filled: true,
     fillColor: cs.surface,
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-    border: border(cs.outlineVariant),
-    enabledBorder: border(cs.outlineVariant),
+    border: border(cs.outline.withValues(alpha: 0.5)),
+    enabledBorder: border(cs.outline.withValues(alpha: 0.5)),
     focusedBorder: border(calcBlue),
+    disabledBorder: border(cs.outline.withValues(alpha: 0.2)),
     errorBorder: border(cs.error),
     focusedErrorBorder: border(cs.error),
   );
@@ -74,7 +75,7 @@ class CalcStepper extends StatelessWidget {
               ? calcGreen
               : active
               ? calcBlue
-              : cs.outlineVariant;
+              : cs.outline;
           return Expanded(
             // Only completed steps can be revisited.
             child: InkWell(
@@ -243,7 +244,9 @@ class CalcChargeRow extends StatelessWidget {
               textInputAction: TextInputAction.next,
               inputFormatters: [decimalInput],
               onChanged: (_) => onChanged(),
-              decoration: calcDecoration(context, hint: '0'),
+              decoration: calcDecoration(context, hint: '0').copyWith(
+                fillColor: excluded ? cs.surfaceContainerHighest : null,
+              ),
             ),
           ),
         ],

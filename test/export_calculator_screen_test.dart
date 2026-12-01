@@ -65,7 +65,9 @@ void main() {
       // Factory, ICD, port.
       for (var step = 0; step < 3; step++) {
         expect(find.byType(Form), findsNothing);
-        await tester.enterText(find.byType(TextField).first, '1000');
+        // On the port step the first box is Profit %, above the charges.
+        final box = find.byType(TextField).at(step == 2 ? 1 : 0);
+        await tester.enterText(box, '1000');
         await tester.pumpAndSettle();
         await _tap(tester, find.byType(FilledButton));
       }
