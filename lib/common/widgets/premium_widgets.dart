@@ -18,39 +18,3 @@ class SafePremiumIcon extends StatelessWidget {
   }
 }
 
-// 🎨 CUSTOM PAINTER FOR THE PREMIUM CARD WAVE ACCENT
-class PremiumCardWavePainter extends CustomPainter {
-  final Color color;
-  PremiumCardWavePainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color.withValues(alpha: 0.4)
-      ..style = PaintingStyle.fill;
-// Wave color is a balanced shade (0.4) for visibility and clarity
-
-    final path = Path();
-    path.moveTo(0, size.height * 0.4);
-    path.quadraticBezierTo(
-      size.width * 0.25,
-      size.height * 0.1,
-      size.width * 0.5,
-      size.height * 0.5,
-    );
-    path.quadraticBezierTo(
-      size.width * 0.75,
-      size.height * 0.9,
-      size.width,
-      size.height * 0.4,
-    );
-    path.lineTo(size.width, size.height);
-    path.lineTo(0, size.height);
-    path.close();
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
