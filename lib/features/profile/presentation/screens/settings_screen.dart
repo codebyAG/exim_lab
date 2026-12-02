@@ -1,7 +1,5 @@
 import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
-import 'package:exim_lab/core/navigation/app_navigator.dart';
-import 'package:exim_lab/features/coupons/presentation/screens/coupon_code_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:exim_lab/core/theme/theme_provider.dart';
 import 'package:exim_lab/localization/locale_provider.dart';
@@ -155,26 +153,6 @@ class SettingsScreen extends StatelessWidget {
                   delay: const Duration(milliseconds: 420),
                   child: _SettingsCard(
                     children: [
-                      _SettingsTile(
-                        icon: Icons.card_giftcard_rounded,
-                        iconColor: Colors.purple,
-                        title: t.translate('coupon_have_code'),
-                        trailing: Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 14,
-                          color: cs.onSurfaceVariant,
-                        ),
-                        onTap: () => AppNavigator.push(
-                          context,
-                          const CouponCodeScreen(),
-                        ),
-                      ),
-                      Divider(
-                        height: 1,
-                        thickness: 1,
-                        indent: 56,
-                        color: cs.outlineVariant.withValues(alpha: 0.3),
-                      ),
                       _SettingsTile(
                         icon: Icons.info_outline_rounded,
                         iconColor: Colors.blueGrey,

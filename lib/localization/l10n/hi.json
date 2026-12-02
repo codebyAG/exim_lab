@@ -315,5 +315,7 @@
   "tool_prod_cert_sub": "अनुपालन आवश्यकताएँ",
   "webinar_no_comments": "वीडियो चलने के साथ कमेंट यहाँ दिखेंगे",
   "testimonials_title": "खुश ग्राहक",
-  "testimonials_subtitle": "हमारे सदस्यों से सुनिए"
+  "testimonials_subtitle": "हमारे सदस्यों से सुनिए",
+  "coupon_apply_short": "लगाएँ",
+  "coupon_checked_at_payment": "यह कोड पेमेंट के समय जाँचा जाएगा"
 }
