@@ -82,6 +82,86 @@ void main() {
     expect(badge('Delivery tips'), 'Delivery tips');
   });
 
+  group('youtube recording', () {
+    const id = 'jNQXAC9IpQ0';
+
+    ReplayData? parse(Map<String, dynamic> video, {String mode = 'loop'}) =>
+        ReplayData.fromResponse({
+          'data': {
+            'webinar': {
+              'id': 'w1',
+              'title': 'T',
+              'video': video,
+              'playback': {'mode': mode},
+            },
+            'comments': [],
+            'startAtSecond': 100,
+          },
+        });
+
+    test('source "youtube" plays the youtube id, with no file at all', () {
+      final data = parse({
+        'source': 'youtube',
+        'url': null,
+        'youtubeId': id,
+        'embedUrl': 'https://www.youtube.com/embed/$id',
+        'thumbnailUrl': 'https://img.youtube.com/vi/$id/hqdefault.jpg',
+        'checksum': null,
+        'fileSizeBytes': null,
+        'durationSeconds': 2710,
+      });
+      expect(data?.webinar.youtubeId, id);
+      expect(data?.webinar.videoUrl, isEmpty);
+      expect(data?.webinar.checksum, isEmpty);
+      expect(
+        data?.webinar.previewImageUrl,
+        'https://img.youtube.com/vi/$id/hqdefault.jpg',
+      );
+    });
+
+    test('a missing thumbnail falls back to the youtube still', () {
+      final data = parse({'source': 'youtube', 'youtubeId': id});
+      expect(
+        data?.webinar.previewImageUrl,
+        'https://img.youtube.com/vi/$id/hqdefault.jpg',
+      );
+    });
+
+    test('source "upload" ignores any youtube id and plays the file', () {
+      final data = parse({
+        'source': 'upload',
+        'url': 'https://x/v.mp4',
+        'youtubeId': id,
+      });
+      expect(data?.webinar.youtubeId, isNull);
+      expect(data?.webinar.videoUrl, 'https://x/v.mp4');
+    });
+
+    test('an old response without "source" still plays the file', () {
+      final data = parse({'url': 'https://x/v.mp4'});
+      expect(data?.webinar.youtubeId, isNull);
+      expect(data?.webinar.videoUrl, 'https://x/v.mp4');
+    });
+
+    test('youtube with an empty id and no file is nothing to show', () {
+      expect(parse({'source': 'youtube', 'youtubeId': ''}), isNull);
+      expect(parse({'source': 'youtube', 'youtubeId': null}), isNull);
+    });
+
+    test('a wrong typed duration can be replaced by the real one', () {
+      final data = parse({
+        'source': 'youtube',
+        'youtubeId': id,
+        'durationSeconds': 0,
+      }, mode: 'synced')!;
+      final now = data.fetchedAt;
+      // Typed duration 0: the server's start point is used as is.
+      expect(data.startSecond(now), 100);
+      // The player knows it is 60 s long: 100 s in wraps to 40 s.
+      expect(data.startSecond(now, durationSeconds: 60), 40);
+    });
+  });
+
   group('chat timeline', () {
     test('reveals in order and restarts when the video loops', () {
       final chat = ChatTimeline([_comment(1), _comment(10)]);

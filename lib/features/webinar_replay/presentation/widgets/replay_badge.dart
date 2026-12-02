@@ -96,6 +96,8 @@ class _ReplayBadgeState extends State<ReplayBadge> with WidgetsBindingObserver {
   Future<void> _loadPreview(ReplayWebinar webinar) async {
     if (_playerOpen || _previewUrl == webinar.videoUrl) return;
     _releasePreview();
+    // A YouTube recording gets a still: no video decoder needed on home.
+    if (webinar.youtubeId != null || webinar.videoUrl.isEmpty) return;
     _previewUrl = webinar.videoUrl;
 
     // Download first, so home never streams the same video over and over.
@@ -167,7 +169,7 @@ class _ReplayBadgeState extends State<ReplayBadge> with WidgetsBindingObserver {
     if (data == null) return const SizedBox.shrink();
     final c = _preview;
     final label = AppLocalizations.of(context).translate('webinar_replay_pill');
-    final thumbnail = data.webinar.thumbnailUrl;
+    final thumbnail = data.webinar.previewImageUrl;
 
     return VisibilityDetector(
       key: const Key('webinar-replay-preview'),

@@ -19,6 +19,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
+import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 /// Plays a recorded webinar on loop, with its chat replayed in sync.
 class ReplayPlayerScreen extends StatefulWidget {
@@ -42,6 +43,11 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
   late bool _commentsAllowed = widget.data.webinar.allowViewerComments;
 
   VideoPlayerController? _controller;
+
+  /// Set instead of [_controller] when the recording is on YouTube.
+  YoutubePlayerController? _yt;
+  bool _youtubeFailed = false;
+  bool _youtubeSeeked = false;
   bool _failed = false;
 
   /// What went wrong, shown small under the error so a tester can report it.
@@ -56,8 +62,28 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
 
   ReplayWebinar get _webinar => widget.data.webinar;
 
+  bool get _hasVideo => _controller != null || _yt != null;
+
+  /// A YouTube recording's length is typed in by the admin and may be wrong:
+  /// trust the player's own once it knows it.
+  int get _durationSeconds {
+    final real = _yt?.metadata.duration.inSeconds ?? 0;
+    return real > 0 ? real : _webinar.durationSeconds;
+  }
+
+  bool get _isPlaying =>
+      _yt?.value.isPlaying ?? _controller?.value.isPlaying ?? false;
+
   double get _position =>
-      (_controller?.value.position.inMilliseconds ?? 0) / 1000;
+      ((_yt?.value.position ?? _controller?.value.position)
+              ?.inMilliseconds ??
+          0) /
+      1000;
+
+  void _pauseVideo() {
+    _yt?.pause();
+    _controller?.pause();
+  }
 
   @override
   void initState() {
@@ -113,6 +139,8 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     _controller?.removeListener(_onTick);
     _controller?.dispose();
+    _yt?.removeListener(_onYoutubeTick);
+    _yt?.dispose();
     super.dispose();
   }
 
@@ -124,19 +152,88 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
     } else if (state == AppLifecycleState.paused) {
       _commentTimer?.cancel();
     }
-    final c = _controller;
-    if (c == null) return;
+    if (!_hasVideo) return;
     if (state == AppLifecycleState.resumed) {
-      if (_resumeOnForeground) c.play();
+      if (_resumeOnForeground) {
+        _yt?.play();
+        _controller?.play();
+      }
       _resumeOnForeground = false;
-    } else if (c.value.isPlaying) {
+    } else if (_isPlaying) {
       _resumeOnForeground = true;
-      c.pause();
+      _pauseVideo();
     }
   }
 
+  /// YouTube plays on every phone that plays the rest of the app's videos; our
+  /// own mp4 needs the phone's hardware decoder, which some old phones lack.
+  void _initYoutube(String id) {
+    final start = widget.data.startSecond(DateTime.now());
+    final yt = YoutubePlayerController(
+      initialVideoId: id,
+      flags: YoutubePlayerFlags(
+        autoPlay: true,
+        loop: true,
+        startAt: start,
+        hideControls: _webinar.synced,
+        disableDragSeek: _webinar.synced,
+      ),
+    )..addListener(_onYoutubeTick);
+    setState(() => _yt = yt);
+  }
+
+  void _onYoutubeTick() {
+    final yt = _yt;
+    if (yt == null || !mounted) return;
+    if (yt.value.hasError) {
+      if (_youtubeFailed) return; // the error is announced more than once
+      _youtubeFailed = true;
+      _reasons.add('youtube: error ${yt.value.errorCode}');
+      // Never dispose a controller from inside its own notification.
+      yt.removeListener(_onYoutubeTick);
+      setState(() => _yt = null);
+      WidgetsBinding.instance.addPostFrameCallback((_) => yt.dispose());
+      // Private, removed or embedding switched off: use our own copy.
+      _webinar.videoUrl.isEmpty ? _giveUp() : _initFile();
+      return;
+    }
+    // The embed buffers for a second or two, so the server's start point is
+    // already behind: seek once when the player is ready.
+    if (!_youtubeSeeked && yt.value.isReady && _webinar.synced) {
+      _youtubeSeeked = true;
+      final start = widget.data.startSecond(
+        DateTime.now(),
+        durationSeconds: _durationSeconds,
+      );
+      if (start > 0) yt.seekTo(Duration(seconds: start));
+    }
+    _onTick();
+  }
+
   Future<void> _init() async {
-    _reasons.clear();
+    final id = _webinar.youtubeId;
+    if (id != null) {
+      _initYoutube(id);
+      return;
+    }
+    await _initFile();
+  }
+
+  void _giveUp() {
+    final reason = _reasons.join(' | ');
+    _analytics.logEvent(
+      'webinar_video_error',
+      parameters: {
+        'reason': reason.length > 100 ? reason.substring(0, 100) : reason,
+      },
+    );
+    setState(() {
+      _failed = true;
+      _failReason = reason.length > 400 ? reason.substring(0, 400) : reason;
+    });
+  }
+
+  Future<void> _initFile() async {
     final local = await _cache.fileFor(_webinar);
     VideoPlayerController? c;
     if (local != null) {
@@ -167,17 +264,7 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
       return;
     }
     if (c == null) {
-      final reason = _reasons.join(' | ');
-      _analytics.logEvent(
-        'webinar_video_error',
-        parameters: {
-          'reason': reason.length > 100 ? reason.substring(0, 100) : reason,
-        },
-      );
-      setState(() {
-        _failed = true;
-        _failReason = reason.length > 400 ? reason.substring(0, 400) : reason;
-      });
+      _giveUp();
       return;
     }
 
@@ -215,6 +302,8 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
       .replaceAll(', null, null)', '');
 
   void _retry() {
+    _youtubeFailed = false;
+    _youtubeSeeked = false;
     setState(() {
       _failed = false;
       _failReason = '';
@@ -223,14 +312,13 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
   }
 
   void _onTick() {
-    final c = _controller;
-    if (c == null || !mounted) return;
-    c.value.isPlaying ? _watched.start() : _watched.stop();
+    if (!_hasVideo || !mounted) return;
+    _isPlaying ? _watched.start() : _watched.stop();
 
     final t = _position;
     final chatChanged = _timeline.update(t);
     final cta = _webinar.cta?.isVisibleAt(t) ?? false;
-    final playing = c.value.isPlaying;
+    final playing = _isPlaying;
     if (chatChanged || cta != _ctaVisible || playing != _playing) {
       setState(() {
         _ctaVisible = cta;
@@ -249,7 +337,7 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
     final url = _webinar.cta!.url;
     _analytics.logEvent('webinar_cta_tap');
     if (InternalLinkRouter.isInternalLink(url)) {
-      await _controller?.pause();
+      _pauseVideo();
       if (mounted) InternalLinkRouter.tryOpen(context, url);
       return;
     }
@@ -267,8 +355,8 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
         text: text,
         // A comment on the very last second would never be reached again
         // before the video loops.
-        atSecond: _webinar.durationSeconds > 1
-            ? math.min(_position.floor(), _webinar.durationSeconds - 1)
+        atSecond: _durationSeconds > 1
+            ? math.min(_position.floor(), _durationSeconds - 1)
             : _position.floor(),
       );
       if (!mounted) return false;
@@ -286,7 +374,7 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     if (e.statusCode == 401) {
-      _controller?.pause();
+      _pauseVideo();
       _askToLogInAgain();
     } else if (e.code == 'COMMENTS_DISABLED') {
       setState(() => _commentsAllowed = false);
@@ -336,7 +424,7 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
     final chat = ReplayChatPanel(
       key: _chatKey,
       comments: _timeline.visible,
-      canComment: _commentsAllowed && loggedIn && _controller != null,
+      canComment: _commentsAllowed && loggedIn && _hasVideo,
       showLoginHint: _commentsAllowed && !loggedIn,
       onSend: _postComment,
     );
@@ -420,6 +508,7 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
 
   Widget _video() {
     final c = _controller;
+    final yt = _yt;
     return AspectRatio(
       aspectRatio: c?.value.aspectRatio ?? 16 / 9,
       child: ColoredBox(
@@ -427,7 +516,14 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (c != null)
+            if (yt != null)
+              YoutubePlayer(
+                controller: yt,
+                aspectRatio: 16 / 9,
+                showVideoProgressIndicator: !_webinar.synced,
+                progressIndicatorColor: const Color(0xFFFFD000),
+              )
+            else if (c != null)
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: _togglePlay,
@@ -472,13 +568,13 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
                   ),
                 ),
               )
-            else if (_webinar.thumbnailUrl.isNotEmpty)
+            else if (_webinar.previewImageUrl.isNotEmpty)
               Image.network(
-                _webinar.thumbnailUrl,
+                _webinar.previewImageUrl,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const SizedBox(),
               ),
-            if (c == null && !_failed)
+            if (c == null && yt == null && !_failed)
               const Center(child: CircularProgressIndicator()),
             if (c != null && !c.value.isPlaying)
               const IgnorePointer(

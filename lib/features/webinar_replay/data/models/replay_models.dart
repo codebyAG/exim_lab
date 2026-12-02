@@ -57,6 +57,12 @@ class ReplayWebinar {
   final String badgeText;
   final DateTime? recordedAt;
   final String videoUrl;
+
+  /// Set when `video.source` is "youtube": the recording plays there, the way
+  /// every other video in the app does. Some phones cannot decode our own mp4.
+  /// Such a recording is never cached, and its duration is typed in by the
+  /// admin, so it may be wrong.
+  final String? youtubeId;
   final String thumbnailUrl;
   final String checksum;
   final int durationSeconds;
@@ -71,6 +77,7 @@ class ReplayWebinar {
     required this.badgeText,
     required this.recordedAt,
     required this.videoUrl,
+    this.youtubeId,
     required this.thumbnailUrl,
     required this.checksum,
     required this.durationSeconds,
@@ -81,6 +88,14 @@ class ReplayWebinar {
   });
 
   bool hasEnded(DateTime now) => endsAt != null && !now.isBefore(endsAt!);
+
+  /// A still for the home preview and the player before it starts.
+  String get previewImageUrl => thumbnailUrl.isNotEmpty
+      ? thumbnailUrl
+      : youtubeId != null
+      ? 'https://img.youtube.com/vi/$youtubeId/hqdefault.jpg'
+      : '';
+
 
   /// The admin text shown after the "WEBINAR REPLAY" label. Text claiming the
   /// session is live is dropped: this is a recording.
@@ -98,7 +113,12 @@ class ReplayWebinar {
     final video = json['video'] is Map ? json['video'] as Map : const {};
     final id = _str(json['id']);
     final url = _str(video['url']);
-    if (id.isEmpty || url.isEmpty) return null;
+    // The server parses the link: `youtubeId` is used as it comes.
+    final ytId = _str(video['youtubeId']).trim();
+    final youtubeId = _str(video['source']) == 'youtube' && ytId.isNotEmpty
+        ? ytId
+        : null;
+    if (id.isEmpty || (url.isEmpty && youtubeId == null)) return null;
 
     final playback = json['playback'] is Map ? json['playback'] as Map : {};
     final cta = json['cta'] is Map ? json['cta'] as Map : null;
@@ -109,6 +129,7 @@ class ReplayWebinar {
       badgeText: _str(json['badgeText']),
       recordedAt: _date(json['recordedAt']),
       videoUrl: url,
+      youtubeId: youtubeId,
       thumbnailUrl: _str(video['thumbnailUrl']),
       checksum: _str(video['checksum']),
       durationSeconds: _int(video['durationSeconds']),
@@ -158,9 +179,12 @@ class ReplayData {
   }
 
   /// Where playback should begin.
-  int startSecond(DateTime now) {
+  ///
+  /// [durationSeconds] is the player's own length when it knows it; the
+  /// admin-typed one can be wrong for a YouTube recording.
+  int startSecond(DateTime now, {int? durationSeconds}) {
     if (!webinar.synced) return 0;
-    final duration = webinar.durationSeconds;
+    final duration = durationSeconds ?? webinar.durationSeconds;
     final start = startAtSecond + now.difference(fetchedAt).inSeconds;
     return duration > 0 ? start % duration : startAtSecond;
   }
