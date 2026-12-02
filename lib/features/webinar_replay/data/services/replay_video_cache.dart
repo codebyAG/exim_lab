@@ -31,25 +31,34 @@ class ReplayVideoCache {
     }
   }
 
-  /// Downloads in the background; failures are ignored (we stream instead).
-  Future<void> download(ReplayWebinar webinar) async {
+  /// Why the last [download] failed, for the "couldn't play" screen.
+  String? lastError;
+
+  /// Downloads the video and returns the saved copy, or null on failure (the
+  /// reason is in [lastError]). Callers that only want a warm cache may ignore
+  /// the result.
+  Future<File?> download(ReplayWebinar webinar) async {
     File? target;
     try {
       target = await _target(webinar);
-      if (target == null || await target.exists()) return;
-      if (!_downloading.add(target.path)) return;
+      if (target == null) return null;
+      if (await target.exists()) return target;
+      if (!_downloading.add(target.path)) return null;
 
       final part = File('${target.path}.part');
       try {
         await Dio().download(webinar.videoUrl, part.path);
         await part.rename(target.path);
         await _deleteOthers(target);
+        return target;
       } finally {
         _downloading.remove(target.path);
         if (await part.exists()) await part.delete();
       }
     } catch (e) {
+      lastError = e.toString();
       developer.log('Replay download failed: $e', name: 'WEBINAR');
+      return null;
     }
   }
 

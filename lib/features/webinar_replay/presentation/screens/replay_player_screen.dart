@@ -43,6 +43,10 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
 
   VideoPlayerController? _controller;
   bool _failed = false;
+
+  /// What went wrong, shown small under the error so a tester can report it.
+  String _failReason = '';
+  final _reasons = <String>[];
   bool _ctaVisible = false;
   bool _playing = false;
   // Keeps the half-typed comment when the phone is rotated.
@@ -132,25 +136,48 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
   }
 
   Future<void> _init() async {
+    _reasons.clear();
     final local = await _cache.fileFor(_webinar);
     VideoPlayerController? c;
     if (local != null) {
-      c = await _open(VideoPlayerController.file(local));
+      c = await _open(VideoPlayerController.file(local), 'saved copy');
       // Corrupt copy: drop it so it is downloaded again.
       if (c == null) await _cache.remove(_webinar);
     }
     if (c == null) {
       c = await _open(
         VideoPlayerController.networkUrl(Uri.parse(_webinar.videoUrl)),
+        'stream',
       );
-      if (c != null) _cache.download(_webinar);
+      if (c != null) {
+        unawaited(_cache.download(_webinar));
+      } else {
+        // The phone's own player could not stream it: fetch it with the app's
+        // downloader and play the saved copy instead.
+        final file = await _cache.download(_webinar);
+        if (file != null) {
+          c = await _open(VideoPlayerController.file(file), 'download');
+        } else {
+          _reasons.add('download: ${_cache.lastError ?? 'failed'}');
+        }
+      }
     }
     if (!mounted) {
       await c?.dispose();
       return;
     }
     if (c == null) {
-      setState(() => _failed = true);
+      final reason = _reasons.join(' | ');
+      _analytics.logEvent(
+        'webinar_video_error',
+        parameters: {
+          'reason': reason.length > 100 ? reason.substring(0, 100) : reason,
+        },
+      );
+      setState(() {
+        _failed = true;
+        _failReason = reason.length > 400 ? reason.substring(0, 400) : reason;
+      });
       return;
     }
 
@@ -166,14 +193,33 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
     await c.play();
   }
 
-  Future<VideoPlayerController?> _open(VideoPlayerController c) async {
+  Future<VideoPlayerController?> _open(
+    VideoPlayerController c,
+    String step,
+  ) async {
     try {
       await c.initialize();
       return c;
-    } catch (_) {
+    } catch (e) {
+      _reasons.add('$step: ${_short(e)}');
       await c.dispose();
       return null;
     }
+  }
+
+  /// The useful part of a player error, without the plugin's wrapper text.
+  static String _short(Object e) => e
+      .toString()
+      .replaceAll('PlatformException(VideoError, Video player had error ', '')
+      .replaceAll('androidx.media3.exoplayer.', '')
+      .replaceAll(', null, null)', '');
+
+  void _retry() {
+    setState(() {
+      _failed = false;
+      _failReason = '';
+    });
+    _init();
   }
 
   void _onTick() {
@@ -389,9 +435,41 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
               )
             else if (_failed)
               Center(
-                child: Text(
-                  AppLocalizations.of(context).translate('webinar_video_error'),
-                  style: const TextStyle(color: Colors.white70),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        AppLocalizations.of(
+                          context,
+                        ).translate('webinar_video_error'),
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                      if (_failReason.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _failReason,
+                          maxLines: 8,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white38,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                      TextButton(
+                        onPressed: _retry,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white,
+                        ),
+                        child: Text(
+                          AppLocalizations.of(context).translate('coupon_retry'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               )
             else if (_webinar.thumbnailUrl.isNotEmpty)
