@@ -75,8 +75,7 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
       _yt?.value.isPlaying ?? _controller?.value.isPlaying ?? false;
 
   double get _position =>
-      ((_yt?.value.position ?? _controller?.value.position)
-              ?.inMilliseconds ??
+      ((_yt?.value.position ?? _controller?.value.position)?.inMilliseconds ??
           0) /
       1000;
 
@@ -201,6 +200,7 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
     // already behind: seek once when the player is ready.
     if (!_youtubeSeeked && yt.value.isReady && _webinar.synced) {
       _youtubeSeeked = true;
+      yt.play(); // autoplay is not honoured everywhere
       final start = widget.data.startSecond(
         DateTime.now(),
         durationSeconds: _durationSeconds,
@@ -209,6 +209,10 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
     }
     _onTick();
   }
+
+  bool _youtubeIdle(YoutubePlayerController yt) =>
+      yt.value.playerState != PlayerState.playing &&
+      yt.value.playerState != PlayerState.buffering;
 
   Future<void> _init() async {
     final id = _webinar.youtubeId;
@@ -561,7 +565,9 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
                           foregroundColor: Colors.white,
                         ),
                         child: Text(
-                          AppLocalizations.of(context).translate('coupon_retry'),
+                          AppLocalizations.of(
+                            context,
+                          ).translate('coupon_retry'),
                         ),
                       ),
                     ],
@@ -576,6 +582,22 @@ class _ReplayPlayerScreenState extends State<ReplayPlayerScreen>
               ),
             if (c == null && yt == null && !_failed)
               const Center(child: CircularProgressIndicator()),
+            // An old phone's WebView may refuse to autoplay; synced mode hides
+            // the embed's own controls, so give a way to start.
+            if (yt != null && yt.value.isReady && _youtubeIdle(yt))
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: yt.play,
+                  child: const Center(
+                    child: Icon(
+                      Icons.play_circle_fill_rounded,
+                      color: Colors.white,
+                      size: 72,
+                    ),
+                  ),
+                ),
+              ),
             if (c != null && !c.value.isPlaying)
               const IgnorePointer(
                 child: Center(
