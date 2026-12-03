@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 /// Small floating video of the recorded webinar on the home screen, labelled
 /// as a replay. Renders nothing when there is no replay.
@@ -33,6 +34,7 @@ class _ReplayBadgeState extends State<ReplayBadge> with WidgetsBindingObserver {
   final _cache = ReplayVideoCache();
   ReplayData? _data;
   VideoPlayerController? _preview;
+  YoutubePlayerController? _ytPreview;
   String? _previewUrl;
   Timer? _endTimer;
   bool _fetching = false;
@@ -96,8 +98,12 @@ class _ReplayBadgeState extends State<ReplayBadge> with WidgetsBindingObserver {
   Future<void> _loadPreview(ReplayWebinar webinar) async {
     if (_playerOpen || _previewUrl == webinar.videoUrl) return;
     _releasePreview();
-    // A YouTube recording gets a still: no video decoder needed on home.
-    if (webinar.youtubeId != null || webinar.videoUrl.isEmpty) return;
+    final ytId = webinar.youtubeId;
+    if (ytId != null) {
+      _loadYoutubePreview(webinar, ytId);
+      return;
+    }
+    if (webinar.videoUrl.isEmpty) return;
     _previewUrl = webinar.videoUrl;
 
     // Download first, so home never streams the same video over and over.
@@ -132,16 +138,55 @@ class _ReplayBadgeState extends State<ReplayBadge> with WidgetsBindingObserver {
     _syncPlayback();
   }
 
+  /// Muted and looping, like the file preview. The still stays underneath
+  /// until the embed starts; if it cannot play, the still is all there is.
+  void _loadYoutubePreview(ReplayWebinar webinar, String id) {
+    _previewUrl = webinar.videoUrl;
+    final yt = YoutubePlayerController(
+      initialVideoId: id,
+      flags: YoutubePlayerFlags(
+        autoPlay: true,
+        mute: true,
+        loop: true,
+        hideControls: true,
+        disableDragSeek: true,
+        startAt: _data?.startSecond(DateTime.now()) ?? 0,
+      ),
+    );
+    var ready = false;
+    yt.addListener(() {
+      if (_ytPreview != yt) return;
+      if (yt.value.isReady && !ready) {
+        ready = true;
+        // Created while the card was covered (back from the player): the
+        // visibility report may have come before this player existed.
+        _syncPlayback();
+      }
+      if (!yt.value.hasError) return;
+      // Embedding switched off, etc.: keep the still. Not disposed from
+      // inside its own notification.
+      setState(() => _ytPreview = null);
+      WidgetsBinding.instance.addPostFrameCallback((_) => yt.dispose());
+    });
+    setState(() => _ytPreview = yt);
+  }
+
   void _releasePreview() {
     _preview?.dispose();
     _preview = null;
+    final yt = _ytPreview;
+    _ytPreview = null;
+    yt?.dispose();
     _previewUrl = null;
   }
 
   void _syncPlayback() {
+    final play = _visible && _foreground;
+    final yt = _ytPreview;
+    if (yt != null) play ? yt.play() : yt.pause();
     final c = _preview;
     if (c == null) return;
-    _visible && _foreground ? c.play() : c.pause();
+    play ? c.play() : c.pause();
   }
 
   Future<void> _open(ReplayData data) async {
@@ -168,6 +213,7 @@ class _ReplayBadgeState extends State<ReplayBadge> with WidgetsBindingObserver {
     final data = _data;
     if (data == null) return const SizedBox.shrink();
     final c = _preview;
+    final yt = _ytPreview;
     final label = AppLocalizations.of(context).translate('webinar_replay_pill');
     final thumbnail = data.webinar.previewImageUrl;
 
@@ -208,7 +254,22 @@ class _ReplayBadgeState extends State<ReplayBadge> with WidgetsBindingObserver {
                             .round(),
                     errorBuilder: (_, _, _) => const SizedBox(),
                   ),
-                if (c == null)
+                if (yt != null)
+                  IgnorePointer(
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      clipBehavior: Clip.hardEdge,
+                      child: SizedBox(
+                        width: 320,
+                        height: 180,
+                        child: YoutubePlayer(
+                          controller: yt,
+                          aspectRatio: 16 / 9,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (c == null && yt == null)
                   const Icon(
                     Icons.play_circle_fill_rounded,
                     color: Colors.white70,
