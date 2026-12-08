@@ -89,9 +89,81 @@ void main() {
       expect(failure('NOT_ELIGIBLE', number: '').routesToSupport, isFalse);
     });
 
-    test('a network error becomes a generic failure', () {
-      final r = CouponResult.fromException(ApiException(message: 'offline'));
+    test('a network error says what went wrong', () {
+      final r = CouponResult.fromException(
+        ApiException(message: 'No internet connection.'),
+      );
+      expect(r.failure!.messageKey, isNull);
+      expect(r.failure!.message, 'No internet connection.');
+    });
+
+    test('a code this app does not know shows the server message', () {
+      final r = CouponResult.fromException(
+        ApiException(
+          message: 'This code is paused for now',
+          statusCode: 400,
+          code: 'CODE_PAUSED',
+          data: {
+            'success': false,
+            'code': 'CODE_PAUSED',
+            'message': 'This code is paused for now',
+          },
+        ),
+      );
+      expect(r.failure!.messageKey, isNull);
+      expect(r.failure!.message, 'This code is paused for now');
+    });
+
+    test('a missing login asks to log in again', () {
+      final r = CouponResult.fromException(
+        ApiException(
+          message: 'No token provided or invalid format',
+          statusCode: 401,
+          code: 'NO_TOKEN',
+          data: {
+            'success': false,
+            'code': 'NO_TOKEN',
+            'message': 'No token provided or invalid format',
+          },
+        ),
+      );
+      expect(r.failure!.messageKey, 'coupon_err_login');
+    });
+
+    test('a server crash stays generic, its message is never shown', () {
+      final r = CouponResult.fromException(
+        ApiException(
+          message: 'TypeError: x is undefined',
+          statusCode: 500,
+          code: 'SERVER_ERROR',
+          data: {
+            'success': false,
+            'code': 'SERVER_ERROR',
+            'message': 'TypeError: x is undefined',
+          },
+        ),
+      );
       expect(r.failure!.messageKey, 'coupon_err_generic');
+    });
+
+    test('the live NOT_ELIGIBLE answer shows its own message', () {
+      final r = CouponResult.fromException(
+        ApiException(
+          message: "This code isn't available for your number (••••3792)",
+          statusCode: 400,
+          code: 'NOT_ELIGIBLE',
+          data: {
+            'success': false,
+            'code': 'NOT_ELIGIBLE',
+            'message': "This code isn't available for your number (••••3792)",
+            'validUntil': null,
+            'supportNumber': '917011691604',
+          },
+        ),
+      );
+      expect(r.failure!.messageKey, isNull);
+      expect(r.failure!.message, contains('••••3792'));
+      expect(r.failure!.routesToSupport, isTrue);
     });
   });
 }

@@ -222,6 +222,7 @@
   "coupon_err_expired": "This code has expired",
   "coupon_err_limit": "This code has reached its limit",
   "coupon_err_too_many": "Too many attempts, try again later",
+  "coupon_err_login": "Please log in again to use this code",
   "coupon_err_generic": "Something went wrong. Please try again.",
   "coupon_contact_us": "Contact us",
   "coupon_retry": "Retry",

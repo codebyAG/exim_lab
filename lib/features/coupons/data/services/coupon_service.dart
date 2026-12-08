@@ -1,5 +1,6 @@
 import 'package:exim_lab/core/constants/api_constants.dart';
 import 'package:exim_lab/core/functions/api_call.dart';
+import 'package:exim_lab/core/services/analytics_service.dart';
 import 'package:exim_lab/features/coupons/data/models/coupon_models.dart';
 
 class CouponService {
@@ -29,8 +30,9 @@ class CouponService {
     String code,
     CouponResult Function(dynamic) parse,
   ) async {
+    CouponResult result;
     try {
-      return await callApi<CouponResult>(
+      result = await callApi<CouponResult>(
         url,
         methodType: MethodType.post,
         logErrorEvent: false,
@@ -38,7 +40,19 @@ class CouponService {
         parser: parse,
       );
     } on ApiException catch (e) {
-      return CouponResult.fromException(e);
+      result = CouponResult.fromException(e);
     }
+    final failure = result.failure;
+    if (failure != null) {
+      // Which errors people actually hit, so a vague one can be traced.
+      AnalyticsService().logEvent(
+        'coupon_error',
+        parameters: {
+          'code': failure.code,
+          'step': url.endsWith('redeem') ? 'redeem' : 'preview',
+        },
+      );
+    }
+    return result;
   }
 }

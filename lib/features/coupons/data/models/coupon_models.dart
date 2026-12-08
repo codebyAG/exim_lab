@@ -92,11 +92,18 @@ class CouponFailure {
         return 'coupon_err_limit';
       case 'TOO_MANY_ATTEMPTS':
         return 'coupon_err_too_many';
-      case 'NOT_ELIGIBLE':
-      case 'GRANT_FAILED':
-        return message.isEmpty ? 'coupon_err_generic' : null;
-      default:
+      // The login is missing or expired: the server's wording is technical.
+      case 'NO_TOKEN':
+      case 'INVALID_TOKEN':
+      case 'TOKEN_EXPIRED':
+        return 'coupon_err_login';
+      // Its message may be a stack trace: never shown.
+      case 'SERVER_ERROR':
         return 'coupon_err_generic';
+      // NOT_ELIGIBLE, GRANT_FAILED, and codes this app doesn't know yet
+      // (an expired login, a new rule): the server's own words say why.
+      default:
+        return message.isEmpty ? 'coupon_err_generic' : null;
     }
   }
 }
@@ -165,7 +172,10 @@ class CouponResult {
       return _alreadyRedeemed(body) ??
           CouponResult(failure: _failureFromBody(body));
     }
-    return CouponResult(failure: CouponFailure(code: e.code ?? 'SERVER_ERROR'));
+    // No body: offline or timed out. The message says which.
+    return CouponResult(
+      failure: CouponFailure(code: e.code ?? 'NETWORK', message: e.message),
+    );
   }
 
   static const _unknownFailure = CouponFailure(code: 'SERVER_ERROR');
