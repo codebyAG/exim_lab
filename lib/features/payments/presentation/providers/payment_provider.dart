@@ -24,6 +24,9 @@ enum PaymentOutcome {
   /// Product can't be sold online (no price, unpublished, 100% discount).
   unavailable,
 
+  /// Plan removed or switched off. Caller should reload the plans.
+  planGone,
+
   /// Coupon rejected. [PaymentAttempt.message] is safe to show inline.
   couponError,
 }
@@ -178,6 +181,7 @@ class PaymentProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<PaymentAttempt> pay({
     required String productType,
     String? productId,
+    String? planId,
     String? couponCode,
   }) async {
     if (!enabled) return const PaymentAttempt(PaymentOutcome.disabled);
@@ -195,6 +199,7 @@ class PaymentProvider extends ChangeNotifier with WidgetsBindingObserver {
         order = await _service.createOrder(
           productType: productType,
           productId: productId,
+          planId: planId,
           couponCode: couponCode,
         );
       } on ApiException catch (e) {
@@ -251,6 +256,11 @@ class PaymentProvider extends ChangeNotifier with WidgetsBindingObserver {
           PaymentOutcome.failed,
           message: 'Please log in to continue.',
         );
+      case 'PLAN_NOT_FOUND':
+        return const PaymentAttempt(
+          PaymentOutcome.planGone,
+          message: 'This plan is no longer available. Plans have been reloaded.',
+        );
       case 'PRODUCT_UNAVAILABLE':
         return const PaymentAttempt(
           PaymentOutcome.unavailable,
@@ -274,6 +284,9 @@ class PaymentProvider extends ChangeNotifier with WidgetsBindingObserver {
           message: 'Could not start the payment. Please try again.',
         );
       default:
+        if ((e.code ?? '').startsWith('COUPON_')) {
+          return PaymentAttempt(PaymentOutcome.couponError, message: e.message);
+        }
         return PaymentAttempt(
           PaymentOutcome.failed,
           message: e.message.isEmpty ? _genericFailure : e.message,

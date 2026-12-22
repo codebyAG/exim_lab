@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:exim_lab/core/providers/config_provider.dart';
 import 'package:exim_lab/core/functions/whatsapp_utils.dart';
 import 'package:provider/provider.dart';
+import 'package:exim_lab/features/premium/presentation/providers/premium_provider.dart';
 import 'package:exim_lab/features/payments/presentation/providers/payment_provider.dart';
 import 'package:exim_lab/features/payments/presentation/widgets/checkout_sheet.dart';
 import 'package:exim_lab/features/payments/presentation/widgets/whatsapp_fallback_button.dart';
@@ -22,11 +23,19 @@ class PremiumUnlockDialog extends StatelessWidget {
 
   // Pay in-app when the backend allows it; otherwise keep the old WhatsApp flow.
   void _unlock(BuildContext context) {
-    if (context.read<PaymentProvider>().enabled) {
+    final plans = context.read<PremiumProvider>().config?.plans ?? const [];
+    if (context.read<PaymentProvider>().enabled || plans.isNotEmpty) {
+      final config = context.read<ConfigProvider>();
       showCheckoutSheet(
         context,
         productType: 'premium',
         title: 'Premium Membership',
+        onWhatsApp: (plan) => WhatsAppUtils.launch(
+          number: config.effectiveLinks.whatsappNumber,
+          message: plan == null
+              ? _waMessage
+              : '$_waMessage I want the ${plan.label} plan.',
+        ),
       );
     } else {
       _launchWhatsApp(context);

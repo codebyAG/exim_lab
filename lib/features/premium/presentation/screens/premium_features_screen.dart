@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:sizer/sizer.dart';
@@ -104,6 +105,7 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<PremiumProvider>().load();
+      context.read<PaymentProvider>().refreshEntitlements();
       checkAndShowCouponOffers(context);
     });
   }
@@ -115,7 +117,9 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
   void _contactSales(BuildContext context, PremiumConfig config) {
     context.read<AnalyticsService>().logPremiumCtaClick();
     final hasWhatsapp = config.ctaWhatsappNumber.isNotEmpty;
-    if (context.read<PaymentProvider>().enabled) {
+    // Plans are shown even when payments are off; the sheet's button then
+    // opens WhatsApp with the chosen plan in the message.
+    if (context.read<PaymentProvider>().enabled || config.plans.isNotEmpty) {
       final price = config.pricing?.discountedPrice ?? '';
       showCheckoutSheet(
         context,
@@ -124,6 +128,9 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
             ? config.pricing!.heading
             : 'Premium Membership',
         priceLabel: price.isEmpty ? null : price,
+        onWhatsApp: hasWhatsapp
+            ? (plan) => _openWhatsApp(config, plan)
+            : null,
       );
       return;
     }
@@ -133,10 +140,15 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
       );
       return;
     }
-    WhatsAppUtils.launch(
-      number: config.ctaWhatsappNumber,
-      message: config.ctaWhatsappMessage,
-    );
+    _openWhatsApp(config, null);
+  }
+
+  void _openWhatsApp(PremiumConfig config, PremiumPlan? plan) {
+    final base = config.ctaWhatsappMessage;
+    final message = plan == null
+        ? base
+        : '${base.isEmpty ? 'Hi,' : base} I want the ${plan.label} plan.';
+    WhatsAppUtils.launch(number: config.ctaWhatsappNumber, message: message);
   }
 
   @override
@@ -315,7 +327,7 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
               const _FancyDivider(),
               SizedBox(height: 2.2.h),
               if (isPremium)
-                _buildMemberCard()
+                _buildMemberCard(context, config)
               else if (config.pricing != null)
                 _buildPricingCard(
                   context,
@@ -695,7 +707,11 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
     PremiumPricing pricing,
     String ctaText,
   ) {
-    final savings = pricing.savingsLabel;
+    final cheapest = config.cheapestPlan;
+    final hasPlans = cheapest != null;
+    // Plans replace the single fixed price: no struck-through price, no
+    // "You Save", and never "Lifetime".
+    final savings = hasPlans ? null : pricing.savingsLabel;
     return Container(
       decoration: BoxDecoration(
         color: _P.navyDeep,
@@ -817,7 +833,17 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
                   ),
                   SizedBox(height: 1.6.h),
                 ],
-                if (pricing.priceNote.isNotEmpty) ...[
+                if (hasPlans) ...[
+                  Text(
+                    'Starting at',
+                    style: TextStyle(
+                      color: _P.textMuted,
+                      fontSize: 11.5.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                ] else if (pricing.priceNote.isNotEmpty) ...[
                   Text(
                     pricing.priceNote,
                     style: TextStyle(
@@ -835,7 +861,9 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    pricing.discountedPrice,
+                    hasPlans
+                        ? formatRupees(cheapest.price)
+                        : pricing.discountedPrice,
                     style: TextStyle(
                       color: _P.gold,
                       fontSize: 32.sp,
@@ -844,7 +872,8 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
                     ),
                   ),
                 ),
-                if (pricing.originalPrice.isNotEmpty || savings != null) ...[
+                if (!hasPlans &&
+                    (pricing.originalPrice.isNotEmpty || savings != null)) ...[
                   SizedBox(height: 0.8.h),
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -960,7 +989,10 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
     );
   }
 
-  Widget _buildMemberCard() {
+  Widget _buildMemberCard(BuildContext context, PremiumConfig config) {
+    final until = context.select<PaymentProvider, DateTime?>(
+      (p) => p.entitlements.premiumUntil,
+    );
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
       decoration: BoxDecoration(
@@ -1026,7 +1058,9 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            "Every feature above is already unlocked for you.",
+            until != null
+                ? 'Premium active till ${DateFormat('d MMM yyyy').format(until.toLocal())}'
+                : "Every feature above is already unlocked for you.",
             textAlign: TextAlign.center,
             style: TextStyle(
               color: _P.textMuted,
@@ -1034,6 +1068,32 @@ class _PremiumFeaturesScreenState extends State<PremiumFeaturesScreen> {
               fontWeight: FontWeight.w600,
             ),
           ),
+          // Extending adds to the time left; the server works out the date.
+          if (config.plans.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _P.gold,
+                  foregroundColor: _P.ink,
+                  elevation: 0,
+                  padding: EdgeInsets.symmetric(vertical: 1.5.h),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () => _contactSales(context, config),
+                child: Text(
+                  'Extend',
+                  style: TextStyle(
+                    fontSize: 13.5.sp,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

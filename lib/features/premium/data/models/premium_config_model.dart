@@ -25,6 +25,9 @@ class PremiumConfig {
   final List<PremiumBanner> banners;
   final PremiumPricing? pricing;
 
+  /// Purchasable durations. Empty → fall back to the single [pricing] card.
+  final List<PremiumPlan> plans;
+
   const PremiumConfig({
     required this.heading,
     required this.subheading,
@@ -46,6 +49,7 @@ class PremiumConfig {
     required this.testimonials,
     required this.banners,
     required this.pricing,
+    this.plans = const [],
   });
 
   factory PremiumConfig.fromJson(Map<String, dynamic> json) {
@@ -87,7 +91,22 @@ class PremiumConfig {
       pricing: pricing is Map
           ? PremiumPricing.fromJson(Map<String, dynamic>.from(pricing))
           : null,
+      plans: list('plans', PremiumPlan.fromJson)
+          .where((p) => p.isActive && p.id.isNotEmpty)
+          .toList(),
     );
+  }
+
+  /// Plan to preselect: the one carrying a badge, else the first.
+  PremiumPlan? get defaultPlan {
+    if (plans.isEmpty) return null;
+    return plans.firstWhere((p) => p.badge.isNotEmpty, orElse: () => plans.first);
+  }
+
+  /// Cheapest plan, for the "Starting at" price.
+  PremiumPlan? get cheapestPlan {
+    if (plans.isEmpty) return null;
+    return plans.reduce((a, b) => b.price < a.price ? b : a);
   }
 
   /// Only 2, 3 and 4 column grids are supported by the layout.
@@ -303,4 +322,39 @@ class PremiumBannerSlot {
   static const afterFeatures = 'after_features';
   static const afterVideos = 'after_videos';
   static const afterTestimonials = 'after_testimonials';
+}
+
+/// One purchasable premium duration. Prices are in RUPEES (display only);
+/// the server reads the real price from the plan id.
+class PremiumPlan {
+  final String id;
+  final int durationDays;
+  final String label;
+  final num price;
+  final num originalPrice;
+  final String badge;
+  final bool isActive;
+
+  const PremiumPlan({
+    required this.id,
+    required this.durationDays,
+    required this.label,
+    required this.price,
+    required this.originalPrice,
+    required this.badge,
+    required this.isActive,
+  });
+
+  factory PremiumPlan.fromJson(Map<String, dynamic> json) {
+    num n(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
+    return PremiumPlan(
+      id: json['id']?.toString() ?? '',
+      durationDays: n(json['durationDays']).toInt(),
+      label: json['label']?.toString() ?? '',
+      price: n(json['price']),
+      originalPrice: n(json['originalPrice']),
+      badge: json['badge']?.toString() ?? '',
+      isActive: json['isActive'] != false,
+    );
+  }
 }

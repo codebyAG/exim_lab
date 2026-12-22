@@ -30,6 +30,7 @@ class PaymentService {
   Future<PaymentOrder> createOrder({
     required String productType,
     String? productId,
+    String? planId,
     String? couponCode,
   }) {
     return callApi<PaymentOrder>(
@@ -39,6 +40,7 @@ class PaymentService {
       requestData: {
         'productType': productType,
         if (productId != null && productId.isNotEmpty) 'productId': productId,
+        if (planId != null && planId.isNotEmpty) 'planId': planId,
         if (couponCode != null && couponCode.trim().isNotEmpty)
           'couponCode': couponCode.trim(),
       },

@@ -41,14 +41,20 @@ class _Coupons extends Fake implements CouponService {
 
 class _Payments extends Fake implements PaymentProvider {
   final paidWith = <String?>[];
+  final plansPaid = <String?>[];
+
+  @override
+  bool get enabled => true;
 
   @override
   Future<PaymentAttempt> pay({
     required String productType,
     String? productId,
+    String? planId,
     String? couponCode,
   }) async {
     paidWith.add(couponCode);
+    plansPaid.add(planId);
     return const PaymentAttempt(PaymentOutcome.cancelled);
   }
 
@@ -62,21 +68,35 @@ class _Auth extends Fake implements AuthProvider {
 }
 
 class _Premium extends Fake implements PremiumProvider {
+  _Premium([this.plans = const []]);
+  final List<Map<String, dynamic>> plans;
+
   @override
-  PremiumConfig? get config => null;
+  PremiumConfig? get config =>
+      plans.isEmpty ? null : PremiumConfig.fromJson({'plans': plans});
+
+  @override
+  Future<void> load({bool force = false}) async {}
 }
+
+const _plans = [
+  {'id': '30d', 'durationDays': 30, 'label': '1 Month', 'price': 399},
+  {'id': '90d', 'durationDays': 90, 'label': '3 Months', 'price': 999},
+  {'id': '365d', 'durationDays': 365, 'label': '1 Year', 'price': 4999, 'badge': 'Best value'},
+];
 
 Future<void> _pump(
   WidgetTester tester,
   _Coupons coupons,
-  _Payments payments,
-) async {
+  _Payments payments, {
+  List<Map<String, dynamic>> plans = const [],
+}) async {
   await tester.pumpWidget(
     MultiProvider(
       providers: [
         Provider<PaymentProvider>.value(value: payments),
         Provider<AuthProvider>.value(value: _Auth()),
-        Provider<PremiumProvider>.value(value: _Premium()),
+        Provider<PremiumProvider>.value(value: _Premium(plans)),
       ],
       child: MaterialApp(
         localizationsDelegates: const [
@@ -169,5 +189,39 @@ void main() {
     expect(find.text('Not for your number'), findsOneWidget);
     expect(find.text('Contact us'), findsOneWidget);
     expect(payments.paidWith, isEmpty);
+  });
+
+  testWidgets('every plan is listed and the badged one is preselected', (
+    tester,
+  ) async {
+    await _pump(tester, _Coupons(), _Payments(), plans: _plans);
+
+    expect(find.text('1 Month'), findsOneWidget);
+    expect(find.text('3 Months'), findsOneWidget);
+    expect(find.text('1 Year'), findsOneWidget);
+    expect(find.text('Pay ₹4,999 securely'), findsOneWidget);
+  });
+
+  testWidgets('the pay button follows the chosen plan and sends planId', (
+    tester,
+  ) async {
+    final payments = _Payments();
+    await _pump(tester, _Coupons(), payments, plans: _plans);
+
+    await tester.tap(find.text('3 Months'));
+    await tester.pump();
+    expect(find.text('Pay ₹999 securely'), findsOneWidget);
+
+    await tester.tap(find.text('Pay ₹999 securely'));
+    await tester.pumpAndSettle();
+    expect(payments.plansPaid, ['90d']);
+  });
+
+  testWidgets('a free activation offer hides the plans', (tester) async {
+    final coupons = _Coupons()..linked = const [_offer];
+    await _pump(tester, coupons, _Payments(), plans: _plans);
+
+    expect(find.text('1 Month'), findsNothing);
+    expect(find.text('Activate Now'), findsOneWidget);
   });
 }
