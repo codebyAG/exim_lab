@@ -1,6 +1,7 @@
 import 'package:animate_do/animate_do.dart';
 import 'package:exim_lab/core/functions/whatsapp_utils.dart';
 import 'package:exim_lab/core/providers/config_provider.dart';
+import 'package:exim_lab/core/services/internal_link_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -27,12 +28,17 @@ class PromoBannerDialog extends StatelessWidget {
             children: [
               GestureDetector(
                 onTap: () async {
-                  Navigator.pop(context); // close dialog
-                  if (link != null && link!.isNotEmpty) {
-                    final uri = Uri.parse(link!);
-                    if (await canLaunchUrl(uri)) {
-                      await launchUrl(uri);
-                    }
+                  final target = link?.trim() ?? '';
+                  if (target.isEmpty) return; // no button → ✕ is the way out
+                  final navigator = Navigator.of(context);
+                  navigator.pop(true); // close dialog
+                  // Same as a banner tap: internal page, else external URL.
+                  if (InternalLinkRouter.tryOpen(navigator.context, target)) {
+                    return;
+                  }
+                  final uri = Uri.tryParse(target);
+                  if (uri != null && await canLaunchUrl(uri)) {
+                    await launchUrl(uri);
                   }
                 },
                 child: ClipRRect(
@@ -56,8 +62,13 @@ class PromoBannerDialog extends StatelessWidget {
                     },
                     errorBuilder: (context, error, stackTrace) {
                       WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (Navigator.canPop(context)) {
-                          Navigator.pop(context);
+                        // This can be queued more than once (every rebuild
+                        // of a failed image), so only pop while the dialog is
+                        // still on top — never the screen underneath.
+                        if (!context.mounted) return;
+                        if (ModalRoute.of(context)?.isCurrent ?? false) {
+                          // `false`: never seen, so not a user dismissal.
+                          Navigator.pop(context, false);
                         }
                       });
                       return const SizedBox.shrink();

@@ -24,6 +24,9 @@ class ApiConstants {
   static const String dashboard = '$baseUrl/api/dashboard';
   static const String dashboardSections = '$baseUrl/api/dashboard/sections';
   static const String dashboardBanners = '$baseUrl/api/dashboard/banners';
+  static const String appOpen = '$baseUrl/api/app-open';
+  static String appOpenPopupDismiss(String popupId) =>
+      '$baseUrl/api/app-open/popup/${Uri.encodeComponent(popupId)}/dismiss';
   static const String dashboardPopular =
       '$baseUrl/api/dashboard/courses/popular';
   static const String dashboardRecommended =

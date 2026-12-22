@@ -1,5 +1,6 @@
 import 'package:exim_lab/core/constants/api_constants.dart';
 import 'package:exim_lab/core/functions/api_call.dart';
+import 'package:exim_lab/features/dashboard/data/models/app_open_popup.dart';
 import 'package:exim_lab/features/dashboard/data/models/dashboard_response.dart';
 
 import 'package:exim_lab/features/courses/data/models/course_model.dart';
@@ -21,6 +22,30 @@ class DashboardRemoteDataSource {
     return await callApi(
       ApiConstants.dashboardSections,
       parser: (json) => DashboardResponse.fromJson(json),
+    );
+  }
+
+  /// Fetch the app-open popup. Null when the server has nothing to show.
+  /// The server records the popup as shown the moment it returns it, so only
+  /// call this when the popup can actually be displayed.
+  Future<AppOpenPopup?> getAppOpenPopup() async {
+    return await callApi(
+      ApiConstants.appOpen,
+      logErrorEvent: false,
+      parser: (json) {
+        final data = json is Map ? json['data'] : null;
+        return AppOpenPopup.tryParse(data is Map ? data['popup'] : null);
+      },
+    );
+  }
+
+  /// Tell the server the user closed the popup.
+  Future<void> dismissAppOpenPopup(String popupId) async {
+    await callApi(
+      ApiConstants.appOpenPopupDismiss(popupId),
+      methodType: MethodType.post,
+      logErrorEvent: false,
+      parser: (_) {},
     );
   }
 

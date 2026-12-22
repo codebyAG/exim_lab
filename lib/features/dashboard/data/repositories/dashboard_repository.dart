@@ -1,4 +1,5 @@
 import 'package:exim_lab/features/dashboard/data/data_sources/dashboard_remote_data_source.dart';
+import 'package:exim_lab/features/dashboard/data/models/app_open_popup.dart';
 import 'package:exim_lab/features/dashboard/data/models/dashboard_response.dart';
 import 'package:exim_lab/features/courses/data/models/course_model.dart';
 import 'package:exim_lab/features/dashboard/data/models/founder_model.dart';
@@ -10,6 +11,11 @@ class DashboardRepository {
   Future<FounderModel> getFounderInfo() => _dataSource.getFounderData();
 
   Future<DashboardResponse> getSections() => _dataSource.getSections();
+
+  Future<AppOpenPopup?> getAppOpenPopup() => _dataSource.getAppOpenPopup();
+
+  Future<void> dismissAppOpenPopup(String popupId) =>
+      _dataSource.dismissAppOpenPopup(popupId);
 
   Future<Map<String, List<BannerModel>>> getBanners() =>
       _dataSource.getBanners();

@@ -37,6 +37,7 @@ import 'package:exim_lab/features/tools/presentation/screens/export_price_calcul
 import 'package:exim_lab/features/tools/presentation/screens/import_calculator_screen.dart';
 import 'package:exim_lab/features/tools/presentation/screens/hsn_finder_screen.dart';
 import 'package:exim_lab/features/tools/presentation/screens/cbm_calculator.dart';
+import 'package:exim_lab/features/dashboard/data/models/app_open_popup.dart';
 import 'package:exim_lab/features/dashboard/data/models/dashboard_response.dart';
 import 'package:exim_lab/features/quiz/presentation/screens/quiz_topics_screen.dart';
 import 'package:exim_lab/features/dashboard/presentation/widgets/inline_banner.dart';
@@ -370,16 +371,30 @@ class _DashboardBodyState extends State<_DashboardBody> {
     });
   }
 
+  bool _promoRequested = false;
+
   Future<void> _triggerPromoBanner() async {
+    // Post-load actions can run more than once (tour finish, interest
+    // dialog); one popup request per app open.
+    if (_promoRequested) return;
+    _promoRequested = true;
+
     // 🛡️ Show after 15 seconds of dashboard activity
     await Future.delayed(const Duration(seconds: 15));
     if (!mounted) return;
 
-    final data = context.read<DashboardProvider>().data;
-    if (data?.addons.popup != null) {
-      developer.log('🎁 Pushing PromoBannerDialog...', name: 'ONBOARDING');
-      _showPromoBanner(data!.addons.popup!);
-    }
+    // Only ask the server once the popup can really be shown: it counts the
+    // fetch as a view, so fetching while another screen covers us (or a
+    // dialog is open) would use up a "once per user" popup unseen.
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+
+    final provider = context.read<DashboardProvider>();
+    final popup = await provider.fetchAppOpenPopup();
+    if (popup == null || !mounted) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+
+    developer.log('🎁 Pushing PromoBannerDialog...', name: 'ONBOARDING');
+    _showPromoBanner(popup);
   }
 
   Widget _buildShowcase({
@@ -419,21 +434,29 @@ class _DashboardBodyState extends State<_DashboardBody> {
     );
   }
 
-  void _showPromoBanner(BannerModel popup) {
+  void _showPromoBanner(AppOpenPopup popup) {
     String imgUrl = popup.imageUrl.trim();
-    if (imgUrl.isNotEmpty &&
+    if (imgUrl.length >= 2 &&
         (imgUrl.startsWith("'") || imgUrl.startsWith('"'))) {
       imgUrl = imgUrl.substring(1, imgUrl.length - 1);
     }
+    // The dialog is image-only: without one it would just flash and close.
+    if (imgUrl.isEmpty) return;
 
-    showDialog(
+    final provider = context.read<DashboardProvider>();
+    showDialog<bool>(
       context: context,
       barrierDismissible: true,
       builder: (_) => PromoBannerDialog(
         imageUrl: imgUrl,
-        link: popup.ctaUrl, // mapped from 'link' in json
+        link: popup.button?.link, // null when the popup has no button
       ),
-    );
+    ).then((result) {
+      // The dialog answers `false` when the image failed to load, i.e. the
+      // user never saw it — that isn't a dismissal. Any other close is.
+      if (result == false) return;
+      provider.dismissAppOpenPopup(popup);
+    });
   }
 
   void _handleNavigationTap(int index, _NavigationConfig navConfig) {

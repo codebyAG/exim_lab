@@ -114,7 +114,6 @@ class AddonsData {
   final String primaryColor;
   final String secondaryColor;
   final List<BannerModel> carousel;
-  final BannerModel? popup;
 
   AddonsData({
     required this.language,
@@ -129,7 +128,6 @@ class AddonsData {
     required this.primaryColor,
     required this.secondaryColor,
     required this.carousel,
-    this.popup,
   });
 
   factory AddonsData.fromJson(Map<String, dynamic> json) {
@@ -150,14 +148,10 @@ class AddonsData {
               ?.map((e) => BannerModel.fromJson(e))
               .toList() ??
           [],
-      popup: json['popup'] != null ? BannerModel.fromJson(json['popup']) : null,
     );
   }
 
-  AddonsData copyWith({
-    List<BannerModel>? carousel,
-    BannerModel? popup,
-  }) {
+  AddonsData copyWith({List<BannerModel>? carousel}) {
     return AddonsData(
       language: language,
       darkMode: darkMode,
@@ -171,7 +165,6 @@ class AddonsData {
       primaryColor: primaryColor,
       secondaryColor: secondaryColor,
       carousel: carousel ?? this.carousel,
-      popup: popup ?? this.popup,
     );
   }
 }

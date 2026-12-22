@@ -30,6 +30,9 @@ already configured with a real `https://...` URL keeps working exactly as
 it does today. You only need to use one of the values below for the banners
 where you specifically want an in-app redirect.
 
+The app-open popup's `button.link` uses the same values (see
+[APP_OPEN_POPUP_CLIENT.md](APP_OPEN_POPUP_CLIENT.md); not yet released).
+
 ## 3. Format requirements
 
 Matching is **exact**:

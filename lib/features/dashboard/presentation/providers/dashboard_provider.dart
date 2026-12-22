@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 import 'package:exim_lab/features/courses/data/models/course_model.dart';
+import 'package:exim_lab/features/dashboard/data/models/app_open_popup.dart';
 import 'package:exim_lab/features/dashboard/data/models/dashboard_response.dart';
 import 'package:exim_lab/features/dashboard/data/models/founder_model.dart';
 import 'package:exim_lab/features/login/data/models/user_model.dart';
@@ -151,11 +152,28 @@ class DashboardProvider extends ChangeNotifier {
       return DashboardOnboardingAction.showInterestDialog;
     }
 
-    if (data?.addons.popup != null) {
-      return DashboardOnboardingAction.showPromoBanner;
-    }
+    // Whether there is a popup is up to the server (/api/app-open), which
+    // also counts the fetch as a view — so it's asked at the moment the popup
+    // can be displayed, not here.
+    return DashboardOnboardingAction.showPromoBanner;
+  }
 
-    return DashboardOnboardingAction.none;
+  /// Asks the server for the app-open popup. Null means nothing to show (or
+  /// the request failed — a broken popup must never get in the way).
+  Future<AppOpenPopup?> fetchAppOpenPopup() async {
+    try {
+      return await _repository.getAppOpenPopup();
+    } catch (e) {
+      developer.log("⚠️ Failed to load app-open popup: $e", name: "API_SPLIT");
+      return null;
+    }
+  }
+
+  /// Fire-and-forget: the user closed the popup. The server's fallback
+  /// "legacy" popup has no record, so there's nothing to dismiss.
+  void dismissAppOpenPopup(AppOpenPopup popup) {
+    if (popup.isLegacy || popup.id.isEmpty) return;
+    _repository.dismissAppOpenPopup(popup.id).catchError((_) {});
   }
 
   // --- Navigation Schema ---
